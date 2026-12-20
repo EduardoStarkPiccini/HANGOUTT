@@ -496,17 +496,7 @@ export const LeadershipTreeView: React.FC = () => {
           <div className="flex items-center gap-2 min-w-0">
             <span className="h-3 w-3 rounded-full shrink-0" style={{ backgroundColor: minColor }} />
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[9px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                  3º Nível — Ministério
-                </span>
-                {customObj && (
-                  <span className="rounded-md bg-cyan-100 px-1.5 py-0.2 text-[9px] font-bold text-cyan-800 dark:bg-cyan-500/20 dark:text-cyan-300">
-                    Exclusivo
-                  </span>
-                )}
-              </div>
-              <h5 className="text-xs font-black text-slate-900 dark:text-white truncate">{minName}</h5>
+              <h5 className="text-sm font-black text-slate-900 dark:text-white truncate">{minName}</h5>
             </div>
           </div>
 
@@ -520,7 +510,7 @@ export const LeadershipTreeView: React.FC = () => {
               className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-800 hover:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-300"
               title={`Escrever líder para ${minName}`}
             >
-              <UserPlus className="h-3 w-3" />
+              <Plus className="h-3 w-3" />
               <span>Líder</span>
             </button>
             {customObj && (
@@ -546,18 +536,10 @@ export const LeadershipTreeView: React.FC = () => {
           </div>
         </div>
 
-        {/* Líderes diretamente dentro do próprio Nível 3 (sem criar 4º nível) */}
-        <div className="mt-2.5 rounded-xl border border-amber-200/70 bg-white/80 p-2.5 dark:border-amber-500/20 dark:bg-slate-900/70">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
-              Líderes ({minLeaders.length})
-            </span>
-          </div>
-
+        {/* Líderes do ministério */}
+        <div className="mt-2">
           {minLeaders.length === 0 && !isAddingHere ? (
-            <p className="text-[11px] italic text-slate-400 dark:text-slate-500">
-              Nenhum líder informado. Clique em &quot;+ Líder&quot; para adicionar.
-            </p>
+            <p className="text-[11px] text-slate-400 dark:text-slate-500">Sem líderes</p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {minLeaders.map((leader) => {
@@ -608,9 +590,8 @@ export const LeadershipTreeView: React.FC = () => {
                 return (
                   <div
                     key={leader.id}
-                    className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-1 text-[11px] font-bold text-slate-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-slate-100"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   >
-                    <Crown className="h-3 w-3 text-amber-500 shrink-0" />
                     <span>{leader.name}</span>
                     <button
                       type="button"
@@ -690,7 +671,7 @@ export const LeadershipTreeView: React.FC = () => {
             <span>Estrutura de Liderança</span>
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Árvore em 3 níveis: 1º Nível Pastores • 2º Nível Conselho • 3º Nível Ministérios (com líderes integrados)
+            Pastores, Conselho e Ministérios
           </p>
         </div>
 
@@ -714,7 +695,7 @@ export const LeadershipTreeView: React.FC = () => {
             className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/25 hover:bg-blue-700 transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>Ministério Exclusivo</span>
+            <span>Ministério</span>
           </button>
         </div>
       </div>
@@ -733,26 +714,10 @@ export const LeadershipTreeView: React.FC = () => {
         </div>
       )}
 
-      {/* Legenda dos 3 Níveis */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-3.5 py-2.5 dark:border-indigo-500/20 dark:bg-indigo-950/30">
-          <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block">1º Nível</span>
-          <span className="text-xs font-black text-slate-900 dark:text-white">Pastores</span>
-        </div>
-        <div className="rounded-2xl border border-purple-200/80 bg-purple-50/70 px-3.5 py-2.5 dark:border-purple-500/20 dark:bg-purple-950/30">
-          <span className="text-[10px] font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 block">2º Nível</span>
-          <span className="text-xs font-black text-slate-900 dark:text-white">Conselho</span>
-        </div>
-        <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 px-3.5 py-2.5 dark:border-blue-500/20 dark:bg-blue-950/30">
-          <span className="text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 block">3º Nível</span>
-          <span className="text-xs font-black text-slate-900 dark:text-white">Ministérios &amp; Líderes</span>
-        </div>
-      </div>
-
       {isLoading ? (
         <div className="flex flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white py-20 dark:border-slate-800 dark:bg-slate-900">
           <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-          <p className="mt-3 text-xs font-bold text-slate-500 dark:text-slate-400">Carregando estrutura hierárquica...</p>
+          <p className="mt-3 text-xs font-bold text-slate-500 dark:text-slate-400">Carregando...</p>
         </div>
       ) : (
         <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
@@ -760,8 +725,7 @@ export const LeadershipTreeView: React.FC = () => {
             {/* ==================== 1º NÍVEL – PASTORES ==================== */}
             <div className="flex flex-col items-center w-full">
               <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-indigo-100 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
-                <Sparkles className="h-3 w-3" />
-                <span>1º Nível — Pastores</span>
+                <span>Pastores</span>
               </span>
 
               {pastors.length === 0 ? (
@@ -831,8 +795,11 @@ export const LeadershipTreeView: React.FC = () => {
               </div>
             ) : (
               <div className="w-full flex flex-col items-center">
+                <span className="inline-flex items-center rounded-full bg-purple-100 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
+                  Conselho
+                </span>
                 {councilCouples.length > 1 && (
-                  <div className="hidden lg:block w-3/4 h-0.5 bg-slate-300 dark:bg-slate-700" />
+                  <div className="hidden lg:block w-3/4 h-0.5 bg-slate-300 dark:bg-slate-700 mt-2" />
                 )}
 
                 <div className="w-full grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
@@ -850,9 +817,6 @@ export const LeadershipTreeView: React.FC = () => {
                                 <HeartHandshake className="h-4.5 w-4.5" />
                               </div>
                               <div>
-                                <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300 block">
-                                  2º Nível — Conselho
-                                </span>
                                 <h4 className="text-sm font-black text-slate-900 dark:text-white leading-snug">
                                   {couple.names}
                                 </h4>
@@ -877,13 +841,12 @@ export const LeadershipTreeView: React.FC = () => {
                             </div>
                           </div>
 
-                          <div className="mt-2.5 flex items-center justify-between text-[11px] text-purple-800/80 dark:text-purple-300/80">
-                            <span>{coupleMins.length} ministério(s) vinculado(s)</span>
+                          <div className="mt-2 text-right">
                             <button
                               onClick={() => openEditCouncil(couple)}
-                              className="font-bold text-purple-700 hover:underline dark:text-purple-300"
+                              className="text-[11px] font-bold text-purple-700 hover:underline dark:text-purple-300"
                             >
-                              + Vincular Ministério
+                              + Ministério
                             </button>
                           </div>
                         </div>
@@ -916,11 +879,8 @@ export const LeadershipTreeView: React.FC = () => {
                   <div>
                     <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                       <Building2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                      <span>Ministérios ainda sem Conselho vinculado ({unlinkedMinistries.length})</span>
+                      <span>Ministérios sem Conselho ({unlinkedMinistries.length})</span>
                     </h4>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Edite um integrante do Conselho acima para vincular estes ministérios na árvore, ou gerencie seus líderes diretamente abaixo.
-                    </p>
                   </div>
                 </div>
 
@@ -941,7 +901,7 @@ export const LeadershipTreeView: React.FC = () => {
           <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl border border-slate-100 overflow-hidden dark:bg-slate-900 dark:border-slate-800">
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 dark:border-slate-800">
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                {editingPastor ? 'Editar Pastor (1º Nível)' : 'Adicionar Pastor (1º Nível)'}
+                {editingPastor ? 'Editar Pastor' : 'Adicionar Pastor'}
               </h3>
               <button onClick={() => setIsPastorModalOpen(false)} className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
                 <X className="h-5 w-5" />
@@ -963,7 +923,7 @@ export const LeadershipTreeView: React.FC = () => {
               </div>
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-1">
-                  Rótulo do Nível
+                  Título (ex: Pastor, Pastora)
                 </label>
                 <input
                   type="text"
@@ -1024,7 +984,7 @@ export const LeadershipTreeView: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                    3º Nível — Ministérios vinculados ({councilMinistries.length})
+                    Ministérios vinculados ({councilMinistries.length})
                   </label>
                   <button
                     type="button"
