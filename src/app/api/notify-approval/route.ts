@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { signApprovalLink } from '@/lib/supabase/serverAuth';
 
 const BASE_LEADER_EMAIL = process.env.BASE_LEADER_EMAIL || 'eduardopiccinimartins@gmail.com';
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://hangoutt-pink.vercel.app';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://hangout-dashboard-navy.vercel.app';
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,8 +20,8 @@ export async function POST(req: NextRequest) {
         : role === 'lider_base'
         ? 'Pastores'
         : 'Voluntário';
-    const approveUrl = `${APP_URL}/api/approve?id=${profileId}&action=approve`;
-    const rejectUrl = `${APP_URL}/api/approve?id=${profileId}&action=reject`;
+    const approveUrl = `${APP_URL}/api/approve?id=${profileId}&action=approve&sig=${signApprovalLink(String(profileId), 'approve')}`;
+    const rejectUrl = `${APP_URL}/api/approve?id=${profileId}&action=reject&sig=${signApprovalLink(String(profileId), 'reject')}`;
 
     const emailSubject = `🔔 [HANGOUT] Nova Solicitação de Acesso: ${fullName} (${roleName})`;
     const emailMessage = `

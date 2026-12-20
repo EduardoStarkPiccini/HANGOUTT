@@ -1,5 +1,6 @@
 'use client';
 
+import { authFetch } from '@/lib/supabase/authFetch';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHangout } from '@/context/HangoutContext';
 import { OFFICIAL_MINISTRIES } from '@/lib/supabase/service';
@@ -101,7 +102,7 @@ export const IntegrationView: React.FC = () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/integration/sheet?month=${encodeURIComponent(month)}`, {
+      const res = await authFetch(`/api/integration/sheet?month=${encodeURIComponent(month)}`, {
         cache: 'no-store',
       });
       const data = await res.json();
@@ -177,7 +178,7 @@ export const IntegrationView: React.FC = () => {
     setRows((curr) => curr.map((r) => (r.id === row.id ? { ...r, status: nextStatus } : r)));
 
     try {
-      const res = await fetch('/api/integration/sheet', {
+      const res = await authFetch('/api/integration/sheet', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: row.id, status: nextStatus }),
@@ -229,7 +230,7 @@ export const IntegrationView: React.FC = () => {
 
     try {
       if (editingRow) {
-        const res = await fetch('/api/integration/sheet', {
+        const res = await authFetch('/api/integration/sheet', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -245,7 +246,7 @@ export const IntegrationView: React.FC = () => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Erro ao atualizar registro');
       } else {
-        const res = await fetch('/api/integration/sheet', {
+        const res = await authFetch('/api/integration/sheet', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -278,7 +279,7 @@ export const IntegrationView: React.FC = () => {
     setSavingId(id);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/integration/sheet?id=${encodeURIComponent(id)}`, {
+      const res = await authFetch(`/api/integration/sheet?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
       });
       const data = await res.json();

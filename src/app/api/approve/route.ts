@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { isValidApprovalSignature } from '@/lib/supabase/serverAuth';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://gybbjalhfvwditihhlcf.supabase.co',
@@ -13,6 +14,11 @@ export async function GET(req: NextRequest) {
 
   if (!id) {
     return new NextResponse('ID do usuário não fornecido.', { status: 400 });
+  }
+
+  // Só aceita links assinados enviados no e-mail oficial de aprovação
+  if (!isValidApprovalSignature(id, action, searchParams.get('sig'))) {
+    return new NextResponse('Link de aprovação inválido ou expirado. Aprove pelo painel de usuários.', { status: 403 });
   }
 
   try {
@@ -71,7 +77,7 @@ export async function GET(req: NextRequest) {
       return new NextResponse(
         renderHtmlResponse(
           '✅ Acesso Aprovado com Sucesso!',
-          `O acesso de <strong>${profile.full_name}</strong> como <strong>${roleLabel}</strong> (${profile.team || 'Liderança'}) foi liberado! Ele(a) já pode entrar no sistema utilizando seu <strong>Nome e Senha</strong>.`,
+          `O acesso de <strong>${String(profile.full_name || '').replace(/[<>&"]/g, '')}</strong> como <strong>${roleLabel}</strong> (${profile.team || 'Liderança'}) foi liberado! Ele(a) já pode entrar no sistema utilizando seu <strong>Nome e Senha</strong>.`,
           true,
           profile.full_name
         ),
@@ -81,7 +87,7 @@ export async function GET(req: NextRequest) {
       return new NextResponse(
         renderHtmlResponse(
           'Acesso Recusado',
-          `A solicitação de acesso de <strong>${profile.full_name}</strong> foi recusada.`,
+          `A solicitação de acesso de <strong>${String(profile.full_name || '').replace(/[<>&"]/g, '')}</strong> foi recusada.`,
           false,
           profile.full_name
         ),
@@ -117,7 +123,7 @@ function renderHtmlResponse(title: string, message: string, isSuccess: boolean, 
     <p class="mt-3 text-xs sm:text-sm text-slate-300 leading-relaxed">${message}</p>
 
     <div class="mt-6 pt-4 border-t border-white/10 flex flex-col gap-2">
-      <a href="https://hangoutt-pink.vercel.app/" class="rounded-2xl bg-blue-600 px-6 py-3 text-xs font-bold text-white shadow-lg shadow-blue-600/30 hover:bg-blue-700 transition-all">
+      <a href="https://hangout-dashboard-navy.vercel.app/" class="rounded-2xl bg-blue-600 px-6 py-3 text-xs font-bold text-white shadow-lg shadow-blue-600/30 hover:bg-blue-700 transition-all">
         Ir para o Painel Hangout
       </a>
       <p class="text-[10px] text-slate-500 mt-2">Hangout Ministry • Gestão Oficial</p>

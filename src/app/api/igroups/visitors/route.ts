@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { extractVisitorRegionMeta, mergeVisitorRegionInterests } from '@/lib/visitorRegion';
 import { DEFAULT_IGROUP_CITIES, ServiceVisitor } from '@/types/hangout';
-import { getVerifiedCaller } from '@/lib/supabase/serverAuth';
+import { canAccessIgrupos } from '@/lib/supabase/serverAuth';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://gybbjalhfvwditihhlcf.supabase.co',
@@ -27,11 +27,8 @@ function hydrateVisitor(row: any, knownCities: string[]): ServiceVisitor {
 
 export async function GET(req: NextRequest) {
   try {
-    if (req.headers.get('authorization')) {
-      const caller = await getVerifiedCaller(req);
-      if (caller?.role === 'lider_time' || caller?.role === 'volunteer') {
-        return NextResponse.json({ error: 'Acesso negado aos iGrupos para este perfil.' }, { status: 403 });
-      }
+    if (!(await canAccessIgrupos(req))) {
+      return NextResponse.json({ error: 'Acesso negado aos visitantes dos iGrupos.' }, { status: 403 });
     }
 
     const [{ data: visitorsData, error: visErr }, { data: igroupLinks }] = await Promise.all([
@@ -67,11 +64,8 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    if (req.headers.get('authorization')) {
-      const caller = await getVerifiedCaller(req);
-      if (!caller || caller.role === 'lider_time' || caller.role === 'volunteer') {
-        return NextResponse.json({ error: 'Acesso negado aos iGrupos para este perfil.' }, { status: 403 });
-      }
+    if (!(await canAccessIgrupos(req))) {
+      return NextResponse.json({ error: 'Acesso negado aos visitantes dos iGrupos.' }, { status: 403 });
     }
 
     const body = await req.json();

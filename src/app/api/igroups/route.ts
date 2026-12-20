@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { DEFAULT_IGROUP_CITIES, IGroup } from '@/types/hangout';
-import { getVerifiedCaller } from '@/lib/supabase/serverAuth';
+import { canAccessIgrupos, getVerifiedLeader } from '@/lib/supabase/serverAuth';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://gybbjalhfvwditihhlcf.supabase.co',
@@ -90,13 +90,8 @@ function mergeCities(customCities: string[], groups: IGroup[]): string[] {
 
 export async function GET(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('authorization');
-    if (authHeader) {
-      const caller = await getVerifiedCaller(req);
-      if (caller?.role === 'lider_time' || caller?.role === 'volunteer') {
-        return NextResponse.json({ error: 'Acesso negado aos iGrupos para este perfil.' }, { status: 403 });
-      }
-    }
+    // Sem login de liderança (ou link oficial dos iGrupos) só as cidades são devolvidas — sem nomes nem telefones
+    const fullAccess = await canAccessIgrupos(req);
 
     const { data, error } = await supabaseAdmin
       .from('shared_links')
@@ -122,6 +117,9 @@ export async function GET(req: NextRequest) {
     }
 
     const cities = mergeCities(customCities, groups);
+    if (!fullAccess) {
+      return NextResponse.json({ groups: [], cities });
+    }
     return NextResponse.json({ groups, cities });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Erro interno ao carregar iGrupos';
@@ -131,12 +129,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('authorization');
-    if (authHeader) {
-      const caller = await getVerifiedCaller(req);
-      if (!caller || caller.role === 'lider_time' || caller.role === 'volunteer') {
-        return NextResponse.json({ error: 'Acesso negado aos iGrupos para este perfil.' }, { status: 403 });
-      }
+    if (!(await canAccessIgrupos(req))) {
+      return NextResponse.json({ error: 'Acesso negado aos iGrupos.' }, { status: 403 });
     }
 
     const body = await req.json();
@@ -230,6 +224,9 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    if (!(await canAccessIgrupos(req))) {
+      return NextResponse.json({ error: 'Acesso negado aos iGrupos.' }, { status: 403 });
+    }
     const body = await req.json();
     const id = String(body.id || '').trim();
     if (!id) {
@@ -297,6 +294,9 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    if (!(await getVerifiedLeader(req))) {
+      return NextResponse.json({ error: 'Apenas a liderança pode excluir iGrupos ou cidades.' }, { status: 403 });
+    }
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
     const city = searchParams.get('city');

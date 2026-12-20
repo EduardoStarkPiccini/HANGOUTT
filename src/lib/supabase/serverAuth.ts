@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { UserRole } from '@/types/hangout';
 
@@ -61,4 +62,48 @@ export async function getVerifiedCaller(req: NextRequest): Promise<VerifiedCalle
   }
 
   return profile as VerifiedCallerProfile;
+}
+
+// ==========================================
+// Regras de acesso compartilhadas pelas rotas
+// ==========================================
+
+const LEADER_ROLES = new Set(['lider_base', 'conselho', 'lider_ministerio']);
+
+/** Pastores, Conselho e Líderes de Ministério logados e aprovados */
+export async function getVerifiedLeader(req: NextRequest): Promise<VerifiedCallerProfile | null> {
+  const caller = await getVerifiedCaller(req);
+  if (!caller || !LEADER_ROLES.has(String(caller.role))) return null;
+  return caller;
+}
+
+/** Chave secreta do link público dos iGrupos (/igrupos?k=...), guardada na variável IGRUPOS_PORTAL_KEY */
+export function getIgruposPortalKey(): string | null {
+  const key = (process.env.IGRUPOS_PORTAL_KEY || '').trim();
+  return key.length >= 16 ? key : null;
+}
+
+export function hasValidIgruposPortalKey(req: NextRequest): boolean {
+  const expected = getIgruposPortalKey();
+  const given = (req.headers.get('x-igrupos-key') || '').trim();
+  if (!expected || !given || given.length !== expected.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+}
+
+/** Líder logado OU quem abriu o link oficial dos iGrupos */
+export async function canAccessIgrupos(req: NextRequest): Promise<boolean> {
+  if (hasValidIgruposPortalKey(req)) return true;
+  return Boolean(await getVerifiedLeader(req));
+}
+
+/** Assinatura dos links de aprovação enviados por e-mail (impede aprovar contas sem o link oficial) */
+export function signApprovalLink(profileId: string, action: string): string {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  return crypto.createHmac('sha256', secret).update(`${profileId}:${action}`).digest('hex').slice(0, 32);
+}
+
+export function isValidApprovalSignature(profileId: string, action: string, sig: string | null): boolean {
+  if (!sig || !process.env.SUPABASE_SERVICE_ROLE_KEY) return false;
+  const expected = signApprovalLink(profileId, action);
+  return sig.length === expected.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
 }

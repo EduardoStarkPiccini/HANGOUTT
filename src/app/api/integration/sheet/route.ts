@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getVerifiedLeader } from '@/lib/supabase/serverAuth';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import {
@@ -145,6 +146,9 @@ async function ensureNov2026Seeded() {
 
 export async function GET(req: NextRequest) {
   try {
+    if (!(await getVerifiedLeader(req))) {
+      return NextResponse.json({ error: 'Acesso negado à Integração.' }, { status: 403 });
+    }
     const { searchParams } = new URL(req.url);
     const defaultMonth = getDefaultMonth();
     const requestedMonth = searchParams.get('month') || defaultMonth;
@@ -248,6 +252,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    if (!(await getVerifiedLeader(req))) {
+      return NextResponse.json({ error: 'Acesso negado à Integração.' }, { status: 403 });
+    }
     const body = await req.json();
 
     // Sincronização automática de visitante recém-cadastrado (sem status marcado)
@@ -328,6 +335,9 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    if (!(await getVerifiedLeader(req))) {
+      return NextResponse.json({ error: 'Acesso negado à Integração.' }, { status: 403 });
+    }
     const body = await req.json();
     const id = String(body.id || '').trim();
     if (!id) {
@@ -384,6 +394,9 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    if (!(await getVerifiedLeader(req))) {
+      return NextResponse.json({ error: 'Acesso negado à Integração.' }, { status: 403 });
+    }
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
     if (!id) {
