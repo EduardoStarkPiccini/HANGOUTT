@@ -109,27 +109,7 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false, 
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
 
-  // Link oficial do portal com a chave secreta (só a liderança logada consegue buscar)
-  const [shareUrl, setShareUrl] = useState<string>('');
-  const [shareError, setShareError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!isShareModalOpen || isPublicLink || typeof window === 'undefined') return;
-    (async () => {
-      try {
-        setShareError(null);
-        const res = await apiRequest('/api/igroups/portal-key', { cache: 'no-store' });
-        const json = await res.json();
-        if (!res.ok || !json.key) {
-          setShareUrl('');
-          setShareError(json.error || 'Não foi possível gerar o link.');
-          return;
-        }
-        setShareUrl(`${window.location.origin}/igrupos?k=${encodeURIComponent(json.key)}`);
-      } catch {
-        setShareError('Erro de conexão ao gerar o link.');
-      }
-    })();
-  }, [isShareModalOpen, isPublicLink, apiRequest]);
+  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/igrupos` : '';
 
   const handleCopyShareLink = () => {
     if (typeof window === 'undefined' || !shareUrl) return;
@@ -169,8 +149,6 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false, 
       if (visitorsRes && visitorsRes.ok) {
         const visData = await visitorsRes.json();
         setVisitors(visData.visitors || []);
-      } else if (visitorsRes && visitorsRes.status === 403 && isPublicLink) {
-        setErrorMsg('Este link dos iGrupos não é mais válido. Peça o link atualizado para a liderança do Hangout.');
       }
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Erro ao conectar com o servidor.');
@@ -1385,7 +1363,7 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false, 
                   <input
                     type="text"
                     readOnly
-                    value={shareUrl || (shareError ? shareError : 'Gerando link...')}
+                    value={shareUrl}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-xs font-mono font-medium text-slate-700 select-all focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   />
                   <button
@@ -1443,7 +1421,7 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false, 
                   Acesso Exclusivo aos iGrupos
                 </p>
                 <p className="text-slate-600 dark:text-slate-300 text-[11px]">
-                  Quem abrir este link terá acesso somente à parte de iGrupos (cidades, líderes, bairros e visitantes para contato), sem acessar outras abas do sistema. Compartilhe só com os líderes de iGrupo.
+                  Quem abrir este link terá acesso somente à parte de iGrupos (cidades, líderes, bairros e visitantes para contato), sem acessar outras abas do sistema.
                 </p>
               </div>
             </div>

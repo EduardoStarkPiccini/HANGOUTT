@@ -58,16 +58,7 @@ export default function PublicIGroupsPortalPage() {
 
         {/* Área exclusiva de iGrupos */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          {portalKey === null ? null : portalKey ? (
-            <IGroupsView isPublicLink portalKey={portalKey} />
-          ) : (
-            <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <h2 className="text-lg font-black text-slate-900 dark:text-white">Link incompleto</h2>
-              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                Este endereço precisa do link oficial dos iGrupos. Peça o link atualizado para a liderança do Hangout.
-              </p>
-            </div>
-          )}
+          {portalKey !== null && <IGroupsView isPublicLink portalKey={portalKey} />}
         </main>
 
         {/* Footer */}

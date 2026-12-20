@@ -90,10 +90,15 @@ export function hasValidIgruposPortalKey(req: NextRequest): boolean {
   return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
 }
 
-/** Líder logado OU quem abriu o link oficial dos iGrupos */
+/**
+ * iGrupos ficam livres para o link público (/igrupos), sem login.
+ * Só bloqueia quem está logado com perfil de Líder de Time ou Voluntário (como antes).
+ */
 export async function canAccessIgrupos(req: NextRequest): Promise<boolean> {
   if (hasValidIgruposPortalKey(req)) return true;
-  return Boolean(await getVerifiedLeader(req));
+  if (!req.headers.get('authorization')) return true;
+  const caller = await getVerifiedCaller(req);
+  return !(caller?.role === 'lider_time' || caller?.role === 'volunteer');
 }
 
 /** Assinatura dos links de aprovação enviados por e-mail (impede aprovar contas sem o link oficial) */
