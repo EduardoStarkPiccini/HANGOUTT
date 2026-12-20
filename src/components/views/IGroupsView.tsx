@@ -250,18 +250,20 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
         continue;
       }
 
-      // 2. Match por cidade + bairro compatível
+      // 2. Match por cidade + bairro exato; só usa bairro próximo quando nenhum iGrupo tem o bairro exato
       let matchedAnyGroup = false;
-      for (const g of groups) {
-        if (normalizeRegionText(g.city) !== vCityNorm) continue;
-        if (isNeighborhoodMatch(v.neighborhood, g.neighborhood)) {
-          matchedMap[g.id].push(v);
-          matchedAnyGroup = true;
-        } else if ((g.nearby_neighborhoods || []).some((nb) => isNeighborhoodMatch(v.neighborhood, nb))) {
-          // Bairro vizinho cadastrado no iGrupo
-          matchedMap[g.id].push(v);
-          nearbyIds[g.id].add(v.id);
-          matchedAnyGroup = true;
+      const sameCityGroups = groups.filter((g) => normalizeRegionText(g.city) === vCityNorm);
+      const exactGroups = sameCityGroups.filter((g) => isNeighborhoodMatch(v.neighborhood, g.neighborhood));
+      if (exactGroups.length > 0) {
+        for (const g of exactGroups) matchedMap[g.id].push(v);
+        matchedAnyGroup = true;
+      } else {
+        for (const g of sameCityGroups) {
+          if ((g.nearby_neighborhoods || []).some((nb) => isNeighborhoodMatch(v.neighborhood, nb))) {
+            matchedMap[g.id].push(v);
+            nearbyIds[g.id].add(v.id);
+            matchedAnyGroup = true;
+          }
         }
       }
 
