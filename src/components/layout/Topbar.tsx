@@ -14,6 +14,7 @@ interface TopbarProps {
 }
 
 const PAGE_TITLES: Partial<Record<HangoutPageKey, { title: string; subtitle: string }>> = {
+  home: { title: 'Início', subtitle: 'Atalhos do Hangout' },
   dashboard: { title: 'Dashboard Geral', subtitle: 'Métricas oficiais de cultos, presenças, decisões e crescimento mensal' },
   services: { title: 'Dados de Cultos', subtitle: 'Registros por data: membros, visitantes, decisões e voluntários escalados' },
   schedules: { title: 'Escalas de Voluntários', subtitle: 'Organização de escalas por culto, ministérios e equipes' },

@@ -15,8 +15,7 @@ import {
   Sparkles,
   Share2,
   MapPin,
-  GitFork
-} from 'lucide-react';
+  GitFork, Home } from 'lucide-react';
 
 interface NavItem {
   key: HangoutPageKey;
@@ -27,6 +26,12 @@ interface NavItem {
 }
 
 const ALL_NAV_ITEMS: NavItem[] = [
+  {
+    key: 'home',
+    label: 'Início',
+    icon: Home,
+    allowedRoles: ['lider_base', 'conselho', 'lider_time', 'lider_ministerio', 'volunteer']
+  },
   { 
     key: 'dashboard', 
     label: 'Dashboard Geral', 

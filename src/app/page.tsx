@@ -11,6 +11,7 @@ import { HangoutPageKey } from '@/types/hangout';
 
 // Views Oficiais
 import { DashboardView } from '@/components/views/DashboardView';
+import { HomeView } from '@/components/views/HomeView';
 import { ServicesView } from '@/components/views/ServicesView';
 import { VisitorsView } from '@/components/views/VisitorsView';
 import { VolunteersView } from '@/components/views/VolunteersView';
@@ -31,14 +32,14 @@ function DashboardContent() {
     if (!profile) return;
 
     if (profile.role === 'volunteer') {
-      const allowedTabs: HangoutPageKey[] = ['services', 'visitors', 'visitor_card'];
+      const allowedTabs: HangoutPageKey[] = ['home', 'services', 'visitors', 'visitor_card'];
       if (!allowedTabs.includes(activeTab)) {
-        setActiveTab('services');
+        setActiveTab('home');
       }
     } else if (profile.role === 'lider_time') {
-      const allowedTabs: HangoutPageKey[] = ['services', 'visitors', 'visitor_card', 'volunteers', 'ministries'];
+      const allowedTabs: HangoutPageKey[] = ['home', 'services', 'visitors', 'visitor_card', 'volunteers', 'ministries'];
       if (!allowedTabs.includes(activeTab)) {
-        setActiveTab('services');
+        setActiveTab('home');
       }
     }
   }, [profile, activeTab, setActiveTab]);
@@ -79,6 +80,7 @@ function DashboardContent() {
         />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          {activeTab === 'home' && <HomeView />}
           {activeTab === 'dashboard' && (profile?.role === 'lider_base' || profile?.role === 'conselho' || profile?.role === 'lider_ministerio') && <DashboardView />}
           {activeTab === 'services' && <ServicesView />}
           {(activeTab === 'visitors' || activeTab === 'visitor_card') && <VisitorsView />}

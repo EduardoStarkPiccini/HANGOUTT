@@ -10,6 +10,7 @@ export type UserStatus = 'pending' | 'approved' | 'rejected' | 'inactive' | 'del
 export type ServiceStatus = 'draft' | 'submitted' | 'in_review' | 'returned' | 'approved';
 
 export type HangoutPageKey = 
+  | 'home'
   | 'dashboard' 
   | 'services' 
   | 'schedules' // NOVA ABA: ESCALAS

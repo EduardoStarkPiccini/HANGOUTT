@@ -83,7 +83,7 @@ interface HangoutContextType {
 const HangoutContext = createContext<HangoutContextType | undefined>(undefined);
 
 export function HangoutProvider({ children }: { children: React.ReactNode }) {
-  const [activeTab, setActiveTab] = useState<HangoutPageKey>('dashboard');
+  const [activeTab, setActiveTab] = useState<HangoutPageKey>('home');
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
   

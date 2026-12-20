@@ -4,7 +4,7 @@ import React from 'react';
 import { useHangout } from '@/context/HangoutContext';
 import { useAuth } from '@/context/AuthContext';
 import { HangoutPageKey } from '@/types/hangout';
-import { LayoutDashboard, Calendar, ClipboardList, Menu, Users, MapPin } from 'lucide-react';
+import { LayoutDashboard, Calendar, ClipboardList, Menu, Users, MapPin, Home } from 'lucide-react';
 
 interface MobileNavProps {
   onOpenSidebar: () => void;
@@ -27,18 +27,16 @@ export const MobileNav: React.FC<MobileNavProps> = ({ onOpenSidebar }) => {
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 px-2 py-1.5 shadow-[0_-8px_30px_rgba(0,0,0,0.08)] backdrop-blur-xl transition-colors dark:border-slate-800 dark:bg-[#0B1220]/95 lg:hidden">
       <div className="relative mx-auto flex max-w-md items-center justify-around">
-        {/* Início - Acesso total (Pastores, Conselho e Líder de Ministério) */}
-        {hasFullAccess && (
-          <button
-            onClick={() => handleNav('dashboard')}
-            className={`flex flex-col items-center justify-center rounded-xl px-2.5 py-1 transition-colors ${
-              activeTab === 'dashboard' ? 'font-bold text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-            }`}
-          >
-            <LayoutDashboard className="h-5 w-5" />
-            <span className="mt-0.5 text-[10px] font-medium">Início</span>
-          </button>
-        )}
+        {/* Início - para todos */}
+        <button
+          onClick={() => handleNav('home')}
+          className={`flex flex-col items-center justify-center rounded-xl px-2.5 py-1 transition-colors ${
+            activeTab === 'home' ? 'font-bold text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+          }`}
+        >
+          <Home className="h-5 w-5" />
+          <span className="mt-0.5 text-[10px] font-medium">Início</span>
+        </button>
 
         {/* Dados de Cultos */}
         <button
