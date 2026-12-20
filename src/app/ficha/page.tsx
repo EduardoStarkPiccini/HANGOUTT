@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { ContactType } from '@/types/hangout';
-import { CONTACT_TYPE_OPTIONS } from '@/lib/visitorRegion';
+import { CONTACT_TYPE_OPTIONS, parseContactTypes } from '@/lib/visitorRegion';
 import { 
   Flame, 
   User, 
@@ -35,7 +35,11 @@ export default function SharedVisitorFichaPage() {
   const [city, setCity] = useState('');
   const [customCity, setCustomCity] = useState('');
   const [neighborhood, setNeighborhood] = useState('');
-  const [contactType, setContactType] = useState<ContactType>('visitante');
+  // Várias opções podem ser marcadas ao mesmo tempo (ex: visitante + aceitou Jesus)
+  const [contactTypes, setContactTypes] = useState<ContactType[]>(['visitante']);
+  const contactType = contactTypes[0];
+  const toggleContactType = (t: ContactType) =>
+    setContactTypes((prev) => (prev.includes(t) ? (prev.length > 1 ? prev.filter((x) => x !== t) : prev) : parseContactTypes([...prev, t])));
   const [visitDate, setVisitDate] = useState(() => getLocalTodayIso());
   const [availableCities, setAvailableCities] = useState<string[]>(['Cachoeirinha', 'Gravataí', 'Porto Alegre']);
 
@@ -100,6 +104,7 @@ export default function SharedVisitorFichaPage() {
           city: resolvedCity || null,
           neighborhood: neighborhood.trim() || null,
           contactType,
+          contactTypes,
           visitDate: visitDate || getLocalTodayIso(),
           accompanied: false
         })
@@ -130,7 +135,7 @@ export default function SharedVisitorFichaPage() {
     setCity('');
     setCustomCity('');
     setNeighborhood('');
-    setContactType('visitante');
+    setContactTypes(['visitante']);
     setVisitDate(getLocalTodayIso());
     setIsSuccess(false);
     setErrorMsg(null);
@@ -213,7 +218,7 @@ export default function SharedVisitorFichaPage() {
               </h2>
 
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-xs mx-auto">
-                O contato de <strong className="text-slate-900 dark:text-white">{fullName}</strong> ({CONTACT_TYPE_OPTIONS.find((o) => o.value === contactType)?.label}) foi salvo e somado automaticamente nos dados do culto.
+                O contato de <strong className="text-slate-900 dark:text-white">{fullName}</strong> ({contactTypes.map((t) => CONTACT_TYPE_OPTIONS.find((o) => o.value === t)?.label).filter(Boolean).join(' + ')}) foi salvo e somado automaticamente nos dados do culto.
               </p>
 
               <div className="pt-4">
@@ -250,16 +255,16 @@ export default function SharedVisitorFichaPage() {
               {/* Classificação do Contato */}
               <div>
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-2">
-                  Classificação no Culto *
+                  Classificação no Culto * <span className="normal-case font-medium text-slate-500">(pode marcar mais de uma)</span>
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {CONTACT_TYPE_OPTIONS.map((opt) => {
-                    const selected = contactType === opt.value;
+                    const selected = contactTypes.includes(opt.value);
                     return (
                       <button
                         key={opt.value}
                         type="button"
-                        onClick={() => setContactType(opt.value)}
+                        onClick={() => toggleContactType(opt.value)}
                         className={`flex items-center gap-2 rounded-2xl border p-2.5 text-left text-xs font-bold transition-all ${
                           selected
                             ? opt.activeClass

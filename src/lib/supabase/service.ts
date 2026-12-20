@@ -444,6 +444,55 @@ export async function saveMembersAttendanceOnly(params: {
   return data as Service;
 }
 
+/** Salva só o nome de quem está ministrando no culto da data (cria o culto se ainda não existir) */
+export async function saveServicePreacherOnly(params: {
+  serviceId?: string;
+  serviceDate: string;
+  servingTeam: string;
+  preacherName: string;
+}): Promise<Service | null> {
+  const preacher = params.preacherName.trim() || null;
+  const existing = await findTargetServiceRow(params);
+
+  if (existing) {
+    const { data, error } = await supabase
+      .from('services')
+      .update({ preacher_name: preacher, updated_at: new Date().toISOString() })
+      .eq('id', existing.id)
+      .select()
+      .single();
+    if (error) throw error;
+    return data as Service;
+  }
+
+  const captured = await getCapturedContactCountsForDate(supabase, params.serviceDate);
+  const { data, error } = await supabase
+    .from('services')
+    .insert([
+      {
+        service_date: params.serviceDate,
+        service_name: `Culto • ${params.servingTeam || 'Time 1'}`,
+        service_time: '19:30',
+        serving_team: params.servingTeam || 'Time 1',
+        preacher_name: preacher,
+        members_attendance: 0,
+        total_visitors: captured.visitors,
+        decisions_jesus: captured.decisions_jesus,
+        baptism_decisions: captured.baptism_decisions,
+        reconciliations: captured.reconciliations,
+        total_attendance: captured.visitors,
+        volunteers_served_count: 0,
+        volunteers_served_ids: [],
+        ministry_breakdown: {},
+        status: 'approved',
+      },
+    ])
+    .select()
+    .single();
+  if (error) throw error;
+  return data as Service;
+}
+
 export async function saveSingleMinistryCount(params: {
   serviceId?: string;
   serviceDate: string;
@@ -833,6 +882,7 @@ export async function fetchVisitors(includeArchived = false): Promise<ServiceVis
       ...v,
       city: meta.city,
       contact_type: meta.contact_type,
+      contact_types: meta.contact_types,
       igrupo_contacted: meta.igrupo_contacted,
       igrupo_contacted_at: meta.igrupo_contacted_at,
       igrupo_contacted_by: meta.igrupo_contacted_by,
@@ -849,6 +899,7 @@ export async function createVisitor(visitor: Omit<ServiceVisitor, 'id' | 'create
   const interests = mergeVisitorRegionInterests(visitor.interests, {
     city: visitor.city || null,
     contact_type: visitor.contact_type || 'visitante',
+    contact_types: visitor.contact_types,
     igrupo_contacted: visitor.igrupo_contacted,
     igrupo_contacted_at: visitor.igrupo_contacted_at,
     igrupo_contacted_by: visitor.igrupo_contacted_by,
@@ -934,6 +985,7 @@ export async function updateVisitor(id: string, updates: Partial<ServiceVisitor>
   if (
     'city' in updates ||
     'contact_type' in updates ||
+    'contact_types' in updates ||
     'igrupo_contacted' in updates ||
     'igrupo_contacted_at' in updates ||
     'igrupo_contacted_by' in updates ||
@@ -943,6 +995,7 @@ export async function updateVisitor(id: string, updates: Partial<ServiceVisitor>
     payload.interests = mergeVisitorRegionInterests(updates.interests ?? currentRow?.interests, {
       city: 'city' in updates ? updates.city || null : undefined,
       contact_type: 'contact_type' in updates ? updates.contact_type : undefined,
+      contact_types: 'contact_types' in updates ? updates.contact_types : undefined,
       igrupo_contacted: updates.igrupo_contacted,
       igrupo_contacted_at: updates.igrupo_contacted_at,
       igrupo_contacted_by: updates.igrupo_contacted_by,
@@ -972,6 +1025,7 @@ export async function updateVisitor(id: string, updates: Partial<ServiceVisitor>
     }
     if (
       'contact_type' in updates ||
+      'contact_types' in updates ||
       'visit_date' in updates ||
       'is_archived' in updates ||
       'service_id' in updates

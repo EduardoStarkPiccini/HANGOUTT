@@ -49,7 +49,24 @@ export const CONTACT_TYPE_OPTIONS: {
   },
 ];
 
+const CONTACT_TYPE_ORDER: ContactType[] = ['visitante', 'aceitou_jesus', 'reconciliacao', 'batismo'];
+
+/** Lê uma ou várias opções de contato ("visitante,aceitou_jesus") e devolve a lista sem repetição */
+export function parseContactTypes(value?: string | string[] | null): ContactType[] {
+  const raw = Array.isArray(value) ? value : String(value || '').split(',');
+  const found = new Set<ContactType>();
+  for (const item of raw) {
+    const v = String(item || '').trim();
+    if (v === 'visitante' || v === 'aceitou_jesus' || v === 'batismo' || v === 'reconciliacao') {
+      found.add(v);
+    }
+  }
+  const list = CONTACT_TYPE_ORDER.filter((t) => found.has(t));
+  return list.length > 0 ? list : ['visitante'];
+}
+
 export function normalizeContactType(value?: string | null): ContactType {
+  if (value && value.includes(',')) return parseContactTypes(value)[0];
   if (
     value === 'visitante' ||
     value === 'aceitou_jesus' ||
@@ -86,6 +103,7 @@ function inferCityFromNeighborhood(neighborhood?: string | null, knownCities: st
 export interface VisitorRegionMeta {
   city?: string;
   contact_type: ContactType;
+  contact_types: ContactType[];
   igrupo_contacted: boolean;
   igrupo_contacted_at?: string;
   igrupo_contacted_by?: string;
@@ -102,7 +120,7 @@ export function extractVisitorRegionMeta(
 ): VisitorRegionMeta {
   const interests = Array.isArray(row.interests) ? row.interests : [];
   let city: string | undefined;
-  let contactType: ContactType = 'visitante';
+  let contactTypes: ContactType[] = ['visitante'];
   let contactedFromTag: boolean | undefined;
   let contactedAt: string | undefined;
   let contactedBy: string | undefined;
@@ -114,7 +132,7 @@ export function extractVisitorRegionMeta(
       const val = item.slice(CITY_PREFIX.length).trim();
       if (val) city = val;
     } else if (item.startsWith(CONTACT_TYPE_PREFIX)) {
-      contactType = normalizeContactType(item.slice(CONTACT_TYPE_PREFIX.length).trim());
+      contactTypes = parseContactTypes(item.slice(CONTACT_TYPE_PREFIX.length).trim());
     } else if (item.startsWith(CONTACTED_PREFIX)) {
       contactedFromTag = item.slice(CONTACTED_PREFIX.length).trim() === 'true';
     } else if (item.startsWith(CONTACTED_AT_PREFIX)) {
@@ -135,7 +153,8 @@ export function extractVisitorRegionMeta(
 
   return {
     city,
-    contact_type: contactType,
+    contact_type: contactTypes[0],
+    contact_types: contactTypes,
     igrupo_contacted: Boolean(row.contacted_by_integration) || Boolean(contactedFromTag),
     igrupo_contacted_at: contactedAt,
     igrupo_contacted_by: contactedBy,
@@ -148,6 +167,7 @@ export function mergeVisitorRegionInterests(
   updates: {
     city?: string | null;
     contact_type?: ContactType;
+    contact_types?: ContactType[];
     igrupo_contacted?: boolean;
     igrupo_contacted_at?: string | null;
     igrupo_contacted_by?: string | null;
@@ -175,7 +195,9 @@ export function mergeVisitorRegionInterests(
     else next.delete(CITY_PREFIX);
   }
 
-  if (updates.contact_type !== undefined) {
+  if (updates.contact_types !== undefined && updates.contact_types.length > 0) {
+    next.set(CONTACT_TYPE_PREFIX, `${CONTACT_TYPE_PREFIX}${parseContactTypes(updates.contact_types).join(',')}`);
+  } else if (updates.contact_type !== undefined) {
     next.set(CONTACT_TYPE_PREFIX, `${CONTACT_TYPE_PREFIX}${normalizeContactType(updates.contact_type)}`);
   }
 

@@ -218,6 +218,8 @@ export interface ServiceVisitor {
   phone?: string;
   visit_date: string; // Data do culto / captação
   contact_type?: ContactType;
+  /** Todas as opções marcadas para o contato (ex: visitante + aceitou Jesus) */
+  contact_types?: ContactType[];
   accompanied: boolean; // false = sozinho, true = acompanhado
   contact_volunteer_name?: string; // Quem recebeu ou acompanhou
   registered_by_volunteer_id?: string;

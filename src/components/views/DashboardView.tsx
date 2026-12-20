@@ -101,6 +101,11 @@ interface AggregatedMetrics {
  * garantindo que "Aceitaram Jesus" / "Encontro com Jesus", batismos, reconciliações e visitantes
  * reflitam fielmente tanto lançamentos do culto quanto da Captação de Contatos.
  */
+/** Revival Night agora é calculado automaticamente (1º culto de cada mês), então destaques antigos com esse nome são ignorados */
+function isRevivalHighlight(h: DashboardHighlight): boolean {
+  return /revival/i.test(h.title || '');
+}
+
 function aggregateServicesWithContacts(
   serviceList: Service[],
   visitorList: ServiceVisitor[] = [],
@@ -163,14 +168,12 @@ function aggregateServicesWithContacts(
         neighborhood: v.neighborhood,
         contacted_by_integration: v.contacted_by_integration,
       });
-      if (meta.contact_type === 'aceitou_jesus') {
-        bucket.capDecisoes += 1;
-      } else if (meta.contact_type === 'batismo') {
-        bucket.capBatismos += 1;
-      } else if (meta.contact_type === 'reconciliacao') {
-        bucket.capReconciliacoes += 1;
-      } else {
-        bucket.capVisitantes += 1;
+      // Um mesmo contato pode contar em mais de uma opção (ex: visitante e aceitou Jesus)
+      for (const t of meta.contact_types) {
+        if (t === 'aceitou_jesus') bucket.capDecisoes += 1;
+        else if (t === 'batismo') bucket.capBatismos += 1;
+        else if (t === 'reconciliacao') bucket.capReconciliacoes += 1;
+        else bucket.capVisitantes += 1;
       }
     }
   }
@@ -249,6 +252,9 @@ export const DashboardView: React.FC = () => {
   useEffect(() => {
     fetchHighlights();
   }, [fetchHighlights]);
+
+  // Eventos especiais do mês (Copa do Mundo, conferências etc.) — aparecem só como adendo no mês
+  const eventHighlights = useMemo(() => highlights.filter((h) => !isRevivalHighlight(h)), [highlights]);
 
   const isTeamLeader = profile?.role === 'lider_time';
   const userTeam = profile?.team;
@@ -380,25 +386,25 @@ export const DashboardView: React.FC = () => {
   const bigNumbersData = useMemo(() => {
     let targetServices = scopedServices;
     let targetVisitors = activeVisitors;
-    let targetHighlights = highlights;
+    let targetHighlights = eventHighlights;
     let scopeLabel = 'Acumulado Geral';
 
     if (bigNumbersScope === '2026') {
       targetServices = scopedServices.filter((s) => s.service_date?.startsWith('2026-'));
       targetVisitors = activeVisitors.filter((v) => v.visit_date?.startsWith('2026-'));
-      targetHighlights = highlights.filter((h) => h.monthKey.startsWith('2026-'));
+      targetHighlights = eventHighlights.filter((h) => h.monthKey.startsWith('2026-'));
       scopeLabel = 'Ano 2026';
     } else if (bigNumbersScope === '2027') {
       targetServices = scopedServices.filter((s) => s.service_date?.startsWith('2027-'));
       targetVisitors = activeVisitors.filter((v) => v.visit_date?.startsWith('2027-'));
-      targetHighlights = highlights.filter((h) => h.monthKey.startsWith('2027-'));
+      targetHighlights = eventHighlights.filter((h) => h.monthKey.startsWith('2027-'));
       scopeLabel = 'Ano 2027';
     } else if (bigNumbersScope === 'month') {
       targetServices = monthServices;
       targetVisitors = monthVisitors;
       targetHighlights = selectedAnnualYear
-        ? highlights.filter((h) => h.monthKey.startsWith(`${selectedAnnualYear}-`))
-        : highlights.filter((h) => h.monthKey === selectedMonth);
+        ? eventHighlights.filter((h) => h.monthKey.startsWith(`${selectedAnnualYear}-`))
+        : eventHighlights.filter((h) => h.monthKey === selectedMonth);
       scopeLabel = currentPeriodLabel;
     }
 
@@ -410,7 +416,7 @@ export const DashboardView: React.FC = () => {
   }, [
     scopedServices,
     activeVisitors,
-    highlights,
+    eventHighlights,
     bigNumbersScope,
     monthServices,
     monthVisitors,
@@ -432,67 +438,77 @@ export const DashboardView: React.FC = () => {
     for (const opt of PERIOD_OPTIONS) {
       const mServices = scopedServices.filter((s) => s.service_date && s.service_date.startsWith(opt.key));
       const mVisitors = activeVisitors.filter((v) => v.visit_date && v.visit_date.startsWith(opt.key));
-      // Série multi-meses (ex: Revival Night com vários meses vinculados) não polui a setinha de um mês específico
-      const mHighlights = highlights.filter((h) => {
-        if (h.monthKey !== opt.key) return false;
-        if (h.serviceIds.length > 1) {
-          const linkedMonths = new Set(
-            scopedServices
-              .filter((s) => h.serviceIds.includes(s.id) && s.service_date)
-              .map((s) => s.service_date.slice(0, 7))
-          );
-          if (linkedMonths.size > 1) return false;
-        }
-        return true;
-      });
+      const mHighlights = eventHighlights.filter((h) => h.monthKey === opt.key);
       map[opt.key] = {
         stats: aggregateServicesWithContacts(mServices, mVisitors, !isTeamLeader),
         highlights: mHighlights,
       };
     }
     return map;
-  }, [scopedServices, activeVisitors, highlights, isTeamLeader]);
+  }, [scopedServices, activeVisitors, eventHighlights, isTeamLeader]);
 
   const monthsFilterLabel = `Ano ${activePeriodYear} (Jan–Dez)`;
 
-  // Dados pré-computados dos destaques para UI e exportação PDF
-  const highlightCardsData = useMemo(() => {
-    return highlights.map((h) => {
-      const usesAllMonthServices = h.serviceIds.length === 0;
-      const linkedServices = usesAllMonthServices
-        ? scopedServices.filter((s) => s.service_date && s.service_date.startsWith(h.monthKey))
-        : scopedServices.filter((s) => h.serviceIds.includes(s.id));
-
-      const linkedDates = new Set(linkedServices.map((s) => s.service_date).filter(Boolean));
-      const linkedVisitors = usesAllMonthServices
-        ? activeVisitors.filter((v) => v.visit_date && v.visit_date.startsWith(h.monthKey))
-        : activeVisitors.filter((v) => v.visit_date && linkedDates.has(v.visit_date));
-
-      const distinctMonths = Array.from(
-        new Set(linkedServices.map((s) => s.service_date?.slice(0, 7)).filter(Boolean))
-      ).sort();
-
-      let monthLabel = PERIOD_OPTIONS.find((p) => p.key === h.monthKey)?.label || h.monthKey;
-      if (distinctMonths.length > 1) {
-        const firstOpt = PERIOD_OPTIONS.find((p) => p.key === distinctMonths[0]);
-        const lastOpt = PERIOD_OPTIONS.find((p) => p.key === distinctMonths[distinctMonths.length - 1]);
-        if (firstOpt && lastOpt) {
-          monthLabel =
-            firstOpt.year === lastOpt.year
-              ? `${firstOpt.abbrev}–${lastOpt.abbrev} de ${firstOpt.year}`
-              : `${firstOpt.abbrev}/${firstOpt.year}–${lastOpt.abbrev}/${lastOpt.year}`;
-        }
+  // Revival Night automático: o 1º culto de cada mês do ano selecionado é sempre uma Revival Night
+  const revivalNightData = useMemo(() => {
+    const firstDateByMonth: Record<string, string> = {};
+    for (const s of scopedServices) {
+      if (!s.service_date || !s.service_date.startsWith(`${activePeriodYear}-`)) continue;
+      const mk = s.service_date.slice(0, 7);
+      if (!firstDateByMonth[mk] || s.service_date < firstDateByMonth[mk]) {
+        firstDateByMonth[mk] = s.service_date;
       }
+    }
+    const revivalDates = new Set(Object.values(firstDateByMonth));
+    const revivalServices = scopedServices.filter((s) => s.service_date && revivalDates.has(s.service_date));
+    const revivalVisitors = activeVisitors.filter((v) => v.visit_date && revivalDates.has(v.visit_date));
 
-      return {
-        highlight: h,
-        monthLabel,
-        linkedServicesCount: linkedServices.length,
-        usesAllMonthServices,
-        stats: aggregateServicesWithContacts(linkedServices, linkedVisitors, !isTeamLeader),
-      };
-    });
-  }, [highlights, scopedServices, activeVisitors, isTeamLeader]);
+    const nights = Object.keys(firstDateByMonth)
+      .sort()
+      .map((mk) => {
+        const date = firstDateByMonth[mk];
+        const opt = PERIOD_OPTIONS.find((p) => p.key === mk);
+        return {
+          monthKey: mk,
+          monthAbbrev: opt?.abbrev || mk,
+          dateLabel: new Date(date + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+          stats: aggregateServicesWithContacts(
+            revivalServices.filter((s) => s.service_date === date),
+            revivalVisitors.filter((v) => v.visit_date === date),
+            !isTeamLeader
+          ),
+        };
+      });
+
+    return {
+      count: nights.length,
+      nights,
+      stats: aggregateServicesWithContacts(revivalServices, revivalVisitors, !isTeamLeader),
+    };
+  }, [scopedServices, activeVisitors, activePeriodYear, isTeamLeader]);
+
+  // Slide do Revival Night para o PDF
+  const highlightCardsData = useMemo(() => {
+    if (revivalNightData.count === 0) return [];
+    return [
+      {
+        highlight: {
+          id: 'revival-night-auto',
+          monthKey: `${activePeriodYear}-01`,
+          title: 'Revival Night',
+          description: 'Primeiro culto de cada mês',
+          serviceIds: [],
+          created_at: '',
+        } as DashboardHighlight,
+        monthLabel: `Ano ${activePeriodYear}`,
+        linkedServicesCount: revivalNightData.count,
+        usesAllMonthServices: false,
+        headerTitle: 'Revival Night',
+        subtitle: `Ano ${activePeriodYear} • ${revivalNightData.count} ${revivalNightData.count === 1 ? 'Revival Night' : 'Revival Nights'} (1º culto de cada mês)`,
+        stats: revivalNightData.stats,
+      },
+    ];
+  }, [revivalNightData, activePeriodYear]);
 
   // Exportar toda a aba do Dashboard para PDF estilo apresentação (Branco & Azul Claro)
   const handleDownloadPdf = async () => {
@@ -665,7 +681,7 @@ export const DashboardView: React.FC = () => {
               className="flex items-center gap-1.5 rounded-2xl bg-sky-500 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-sky-500/25 hover:bg-sky-600 transition-all active:scale-95"
             >
               <HangoutCloudIcon className="h-4 w-4 text-white" />
-              <span>Destacar Evento / Conferência</span>
+              <span>Evento do Mês</span>
             </button>
           )}
 
@@ -918,7 +934,7 @@ export const DashboardView: React.FC = () => {
               <strong className="text-xl sm:text-2xl font-black text-sky-700">
                 {bigNumbersData.eventsCount}
               </strong>{' '}
-              {bigNumbersData.eventsCount === 1 ? 'evento especial destacado' : 'eventos especiais destacados'}.
+              {bigNumbersData.eventsCount === 1 ? 'evento especial' : 'eventos especiais'}.
             </p>
           </div>
         </div>
@@ -1121,185 +1137,126 @@ export const DashboardView: React.FC = () => {
       </section>
 
       {/* ========================================================================= */}
-      {/* MODELO DEMONSTRATIVO 3: CULTOS & CONFERÊNCIAS EM DESTAQUE (SLIDE 1)       */}
+      {/* REVIVAL NIGHT — 1º CULTO DE CADA MÊS (CÁLCULO AUTOMÁTICO)                 */}
       {/* ========================================================================= */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-              <HangoutCloudIcon className="h-5 w-5 text-sky-500" />
-              <span>Cultos, Conferências &amp; Séries em Destaque</span>
-            </h3>
-            <p className="text-xs text-slate-500">
-              Visual demonstrativo dos cultos marcados como destaque (explicando os picos de público e frutos do mês)
-            </p>
-          </div>
-          {canManageHighlights && (
-            <button
-              type="button"
-              onClick={() => openCreateHighlightModal(selectedMonth)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-white px-3.5 py-2 text-xs font-bold text-sky-700 hover:bg-sky-50 shadow-2xs"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Adicionar Destaque</span>
-            </button>
-          )}
+        <div>
+          <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+            <HangoutCloudIcon className="h-5 w-5 text-sky-500" />
+            <span>Revival Night</span>
+          </h3>
+          <p className="text-xs text-slate-500">
+            Calculado automaticamente: o primeiro culto de cada mês é a Revival Night. Totais do ano {activePeriodYear}.
+          </p>
         </div>
 
-        {loadingHighlights ? (
-          <div className="flex items-center justify-center rounded-3xl border border-sky-200 bg-white p-10">
-            <Loader2 className="h-6 w-6 animate-spin text-sky-500" />
-          </div>
-        ) : highlightCardsData.length === 0 ? (
+        {revivalNightData.count === 0 ? (
           <div className="rounded-3xl bg-gradient-to-br from-sky-50 via-white to-sky-100/80 p-8 text-center text-slate-800 shadow-xs border-2 border-sky-200">
             <HangoutCloudIcon className="mx-auto h-12 w-12 text-sky-500" />
-            <h4 className="mt-3 text-xl font-black text-sky-900">
-              Espaço reservado para suas próximas Conferências e Cultos Especiais
-            </h4>
+            <h4 className="mt-3 text-xl font-black text-sky-900">Nenhuma Revival Night em {activePeriodYear} ainda</h4>
             <p className="mx-auto mt-1.5 max-w-xl text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Nenhum dado antigo foi copiado. Quando acontecer uma conferência, vigília ou culto em destaque nos próximos meses, clique em{' '}
-              <strong className="text-sky-700">&ldquo;Destacar Evento / Conferência&rdquo;</strong> (ou na nuvem do Hangout dentro dos{' '}
-              <strong className="text-sky-700">Dados de Cultos</strong>) para exibir o painel visual completo com setas e frutos aqui.
+              Assim que o primeiro culto de um mês for lançado em Dados de Cultos, ele entra aqui automaticamente.
             </p>
           </div>
         ) : (
-          <div className="space-y-5">
-            {highlightCardsData.map(({ highlight: h, monthLabel, linkedServicesCount, usesAllMonthServices, stats: eventStats }) => (
-              <div
-                key={h.id}
-                className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-100/90 via-white to-sky-50 p-6 sm:p-10 text-slate-900 shadow-sm border-2 border-sky-300"
-              >
-                {/* Ações rápidas */}
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-sky-200 px-3 py-1 text-[11px] font-bold text-sky-800 shadow-2xs">
-                    <HangoutCloudIcon className="h-3.5 w-3.5 text-sky-500" />
-                    <span>
-                      {monthLabel} • {usesAllMonthServices ? 'Todos os cultos do mês' : `${linkedServicesCount} culto(s) selecionado(s)`}
-                    </span>
-                  </span>
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-100/90 via-white to-sky-50 p-6 sm:p-10 text-slate-900 shadow-sm border-2 border-sky-300">
+            <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-sky-200 px-3 py-1 text-[11px] font-bold text-sky-800 shadow-2xs">
+                <HangoutCloudIcon className="h-3.5 w-3.5 text-sky-500" />
+                <span>Ano {activePeriodYear} • 1º culto de cada mês</span>
+              </span>
+            </div>
 
-                  {canManageHighlights && (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => openEditHighlightModal(h)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-[11px] font-bold text-sky-700 hover:bg-sky-500 hover:text-white transition-colors"
-                      >
-                        <Edit3 className="h-3 w-3" />
-                        <span>Editar</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteHighlight(h.id)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-sky-100 transition-colors"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                        <span>Remover</span>
-                      </button>
-                    </div>
-                  )}
+            <div className="text-center">
+              <h4 className="text-2xl sm:text-4xl font-black tracking-tight text-sky-900">Revival Night</h4>
+              <p className="mt-1 text-xs sm:text-sm text-slate-600">
+                <strong className="text-sky-700">{revivalNightData.count}</strong>{' '}
+                {revivalNightData.count === 1 ? 'Revival Night realizada' : 'Revival Nights realizadas'} em {activePeriodYear}
+              </p>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-12 items-start">
+              <div className="md:col-span-4 rounded-2xl border-2 border-sky-400 bg-white px-5 py-4 text-center shadow-xs">
+                <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
+                  <strong className="text-xl sm:text-2xl font-black text-sky-700">
+                    {revivalNightData.stats.participacoes.toLocaleString('pt-BR')}
+                  </strong>{' '}
+                  participações nas <br />
+                  <strong className="text-slate-900">Revival Nights</strong>.
+                </p>
+              </div>
+
+              <div className="md:col-span-4 space-y-3">
+                <div className="rounded-2xl border-2 border-sky-400 bg-white px-5 py-4 text-center shadow-xs">
+                  <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
+                    <strong className="text-xl sm:text-2xl font-black text-sky-700">
+                      {revivalNightData.stats.reconciliacoes.toLocaleString('pt-BR')}
+                    </strong>{' '}
+                    {revivalNightData.stats.reconciliacoes === 1 ? 'reconciliação' : 'reconciliações'} com o amor de{' '}
+                    <strong className="text-slate-900">Deus</strong>.
+                  </p>
                 </div>
-
-                {/* Título Central + Setas Curvas (Modelo Slide 1 em Branco & Azul Claro) */}
-                <div className="text-center">
-                  <h4 className="text-2xl sm:text-4xl font-black tracking-tight text-sky-900">{h.title}</h4>
-                  {h.description && (
-                    <p className="mt-1 text-xs sm:text-sm text-slate-600">{h.description}</p>
-                  )}
-                </div>
-
-                {/* Setas SVG decorativas desktop */}
-                <div className="hidden md:flex justify-center gap-24 -mt-1 mb-2 pointer-events-none" aria-hidden="true">
-                  <svg width="96" height="58" viewBox="0 0 96 58" fill="none" className="text-sky-500">
-                    <path
-                      d="M90 4C90 36 52 44 10 44"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M20 35L7 44L20 53"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <svg width="96" height="58" viewBox="0 0 96 58" fill="none" className="text-sky-500">
-                    <path
-                      d="M6 4C6 36 44 44 86 44"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M76 35L89 44L76 53"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </div>
-
-                {/* Cards emoldurados brancos com azul claro */}
-                <div className="mt-4 md:mt-0 grid grid-cols-1 gap-4 md:grid-cols-12 items-start">
-                  {/* Esquerda */}
-                  <div className="md:col-span-4 rounded-2xl border-2 border-sky-400 bg-white px-5 py-4 text-center shadow-xs">
-                    <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-                      <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                        {eventStats.participacoes.toLocaleString('pt-BR')}
-                      </strong>{' '}
-                      participações em <br />
-                      <strong className="text-slate-900">{h.title}</strong>.
-                    </p>
-                  </div>
-
-                  {/* Centro */}
-                  <div className="md:col-span-4 space-y-3">
-                    <div className="rounded-2xl border-2 border-sky-400 bg-white px-5 py-4 text-center shadow-xs">
-                      <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-                        <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                          {eventStats.reconciliacoes.toLocaleString('pt-BR')}
-                        </strong>{' '}
-                        {eventStats.reconciliacoes === 1 ? 'reconciliação' : 'reconciliações'} com o amor de{' '}
-                        <strong className="text-slate-900">Deus</strong>.
-                      </p>
-                    </div>
-
-                    <div className="rounded-2xl border-2 border-sky-400 bg-white px-5 py-4 text-center shadow-xs">
-                      <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-                        Tivemos{' '}
-                        <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                          {eventStats.decisoes.toLocaleString('pt-BR')}
-                        </strong>{' '}
-                        {eventStats.decisoes === 1 ? 'decisão' : 'decisões'} por Jesus e{' '}
-                        <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                          {eventStats.batismos.toLocaleString('pt-BR')}
-                        </strong>{' '}
-                        {eventStats.batismos === 1 ? 'batismo' : 'batismos'} nas águas.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Direita */}
-                  <div className="md:col-span-4 space-y-3">
-                    <div className="rounded-2xl border-2 border-sky-400 bg-white px-5 py-3.5 text-center shadow-xs">
-                      <p className="text-sm sm:text-base font-bold text-slate-800">
-                        <span className="text-xl font-black text-sky-700">{eventStats.celebracoes}</span>{' '}
-                        {eventStats.celebracoes === 1 ? 'culto / noite especial' : 'cultos / noites especiais'}
-                      </p>
-                    </div>
-
-                    <div className="rounded-2xl border-2 border-sky-400 bg-white px-5 py-3.5 text-center shadow-xs">
-                      <p className="text-sm sm:text-base font-bold text-slate-800">
-                        <span className="text-xl font-black text-sky-700">{eventStats.visitantes}</span> visitantes
-                      </p>
-                    </div>
-                  </div>
+                <div className="rounded-2xl border-2 border-sky-400 bg-white px-5 py-4 text-center shadow-xs">
+                  <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
+                    Tivemos{' '}
+                    <strong className="text-xl sm:text-2xl font-black text-sky-700">
+                      {revivalNightData.stats.decisoes.toLocaleString('pt-BR')}
+                    </strong>{' '}
+                    {revivalNightData.stats.decisoes === 1 ? 'decisão' : 'decisões'} por Jesus e{' '}
+                    <strong className="text-xl sm:text-2xl font-black text-sky-700">
+                      {revivalNightData.stats.batismos.toLocaleString('pt-BR')}
+                    </strong>{' '}
+                    {revivalNightData.stats.batismos === 1 ? 'batismo' : 'batismos'} nas águas.
+                  </p>
                 </div>
               </div>
-            ))}
+
+              <div className="md:col-span-4 space-y-3">
+                <div className="rounded-2xl border-2 border-sky-400 bg-white px-5 py-3.5 text-center shadow-xs">
+                  <p className="text-sm sm:text-base font-bold text-slate-800">
+                    <span className="text-xl font-black text-sky-700">{revivalNightData.count}</span>{' '}
+                    {revivalNightData.count === 1 ? 'Revival Night' : 'Revival Nights'}
+                  </p>
+                </div>
+                <div className="rounded-2xl border-2 border-sky-400 bg-white px-5 py-3.5 text-center shadow-xs">
+                  <p className="text-sm sm:text-base font-bold text-slate-800">
+                    <span className="text-xl font-black text-sky-700">{revivalNightData.stats.visitantes}</span> visitantes
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Uma linha por Revival Night do ano */}
+            <div className="mt-6 overflow-x-auto rounded-2xl border border-sky-200 bg-white">
+              <table className="w-full text-xs">
+                <thead className="bg-sky-50 text-sky-900">
+                  <tr>
+                    <th className="px-3 py-2 text-left font-black">Mês</th>
+                    <th className="px-3 py-2 text-left font-black">Data</th>
+                    <th className="px-3 py-2 text-right font-black">Participações</th>
+                    <th className="px-3 py-2 text-right font-black">Visitantes</th>
+                    <th className="px-3 py-2 text-right font-black">Reconciliações</th>
+                    <th className="px-3 py-2 text-right font-black">Aceitaram Jesus</th>
+                    <th className="px-3 py-2 text-right font-black">Batismos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {revivalNightData.nights.map((n) => (
+                    <tr key={n.monthKey} className="border-t border-sky-100">
+                      <td className="px-3 py-2 font-bold text-slate-800">{n.monthAbbrev}</td>
+                      <td className="px-3 py-2 text-slate-600">{n.dateLabel}</td>
+                      <td className="px-3 py-2 text-right tabular-nums font-bold text-sky-700">
+                        {n.stats.participacoes.toLocaleString('pt-BR')}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">{n.stats.visitantes}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{n.stats.reconciliacoes}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{n.stats.decisoes}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{n.stats.batismos}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </section>
@@ -1317,10 +1274,10 @@ export const DashboardView: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-900">
-                    {editingHighlight ? 'Editar Destaque / Conferência' : 'Destacar Evento / Conferência'}
+                    {editingHighlight ? 'Editar Evento do Mês' : 'Adicionar Evento do Mês'}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Destaca o mês com seta explicativa e gera o painel especial do evento
+                    Aparece só como um aviso no mês (ex: “Agosto: teve Copa do Mundo”)
                   </p>
                 </div>
               </div>
@@ -1343,12 +1300,12 @@ export const DashboardView: React.FC = () => {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Nome do Evento / Conferência *
+                    O que teve neste mês? *
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="Ex: Conferência Outside, Revival Night..."
+                    placeholder="Ex: Copa do Mundo, Conferência Wave..."
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
                     className="w-full rounded-xl border border-sky-200 bg-sky-50/40 px-3 py-2.5 text-xs font-semibold text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
@@ -1387,45 +1344,6 @@ export const DashboardView: React.FC = () => {
                   onChange={(e) => setFormDescription(e.target.value)}
                   className="w-full rounded-xl border border-sky-200 bg-sky-50/40 px-3 py-2.5 text-xs font-medium text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
                 />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-slate-700">
-                  Vincular Cultos Específicos deste Mês (opcional)
-                </label>
-                {servicesForFormMonth.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-sky-200 bg-sky-50/40 p-3 text-[11px] text-slate-500">
-                    Ainda não há cultos lançados em {PERIOD_OPTIONS.find((p) => p.key === formMonthKey)?.label}. Você pode salvar o destaque no mês agora e vincular cultos quando eles acontecerem.
-                  </p>
-                ) : (
-                  <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-sky-200 p-2">
-                    {servicesForFormMonth.map((svc) => {
-                      const checked = formServiceIds.includes(svc.id);
-                      const dLabel = new Date(svc.service_date + 'T00:00:00').toLocaleDateString('pt-BR');
-                      return (
-                        <button
-                          key={svc.id}
-                          type="button"
-                          onClick={() =>
-                            setFormServiceIds((prev) =>
-                              prev.includes(svc.id) ? prev.filter((id) => id !== svc.id) : [...prev, svc.id]
-                            )
-                          }
-                          className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors ${
-                            checked
-                              ? 'bg-sky-100 text-sky-900 border border-sky-300'
-                              : 'hover:bg-sky-50 text-slate-700'
-                          }`}
-                        >
-                          <span>
-                            {dLabel} — {svc.service_name || 'Culto'} ({(svc.members_attendance || 0) + (svc.total_visitors || 0)} part.)
-                          </span>
-                          {checked && <Check className="h-3.5 w-3.5 shrink-0 text-sky-700" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-sky-100">

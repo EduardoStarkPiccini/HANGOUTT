@@ -35,6 +35,10 @@ export interface PdfHighlightSlideData {
   linkedServicesCount: number;
   usesAllMonthServices: boolean;
   stats: PdfAggregatedMetrics;
+  /** Texto do cabeçalho do slide (substitui o padrão quando informado) */
+  headerTitle?: string;
+  /** Subtítulo do slide (substitui o padrão quando informado) */
+  subtitle?: string;
 }
 
 export interface DashboardPdfPayload {
@@ -671,10 +675,11 @@ export async function generateDashboardPdf(payload: DashboardPdfPayload): Promis
       drawSlideBackground(doc, true);
       drawSlideHeader(
         doc,
-        'Evento em Destaque Hangout',
-        `${item.monthLabel} • ${
-          item.usesAllMonthServices ? 'Todos os cultos do mês' : `${item.linkedServicesCount} culto(s) selecionado(s)`
-        }`,
+        item.headerTitle || 'Evento em Destaque Hangout',
+        item.subtitle ||
+          `${item.monthLabel} • ${
+            item.usesAllMonthServices ? 'Todos os cultos do mês' : `${item.linkedServicesCount} culto(s) selecionado(s)`
+          }`,
         item.monthLabel,
         logoDataUrl,
         pageCursor++,

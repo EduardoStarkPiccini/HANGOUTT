@@ -85,6 +85,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
     deleteService,
     saveMembersAttendance,
     saveSingleMinistry,
+    savePreacher,
     volunteers,
     schedules
   } = useHangout();
@@ -204,23 +205,17 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
       let decisionsCount = 0;
       let baptismsCount = 0;
       let reconciliationsCount = 0;
+      let peopleCount = 0;
 
       visitors.forEach((v) => {
         if (v.is_archived || v.visit_date !== dateStr) return;
-        switch (v.contact_type) {
-          case 'aceitou_jesus':
-            decisionsCount += 1;
-            break;
-          case 'batismo':
-            baptismsCount += 1;
-            break;
-          case 'reconciliacao':
-            reconciliationsCount += 1;
-            break;
-          case 'visitante':
-          default:
-            visitorsCount += 1;
-            break;
+        peopleCount += 1;
+        const types = v.contact_types && v.contact_types.length > 0 ? v.contact_types : [v.contact_type || 'visitante'];
+        for (const t of types) {
+          if (t === 'aceitou_jesus') decisionsCount += 1;
+          else if (t === 'batismo') baptismsCount += 1;
+          else if (t === 'reconciliacao') reconciliationsCount += 1;
+          else visitorsCount += 1;
         }
       });
 
@@ -229,7 +224,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
         decisionsCount,
         baptismsCount,
         reconciliationsCount,
-        totalContacts: visitorsCount + decisionsCount + baptismsCount + reconciliationsCount,
+        totalContacts: peopleCount,
       };
     },
     [visitors]
@@ -298,7 +293,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
       const rawQuick = localStorage.getItem(QUICK_DRAFT_KEY);
       if (rawQuick) {
         const parsed = JSON.parse(rawQuick);
-        if (!isVolunteerPortal && parsed.quickDate) setQuickDate(parsed.quickDate);
+        // A data sempre começa no dia de hoje (só muda se a pessoa escolher outra)
         if (!isTeamLeader && !isVolunteer && parsed.quickTeam) setQuickTeam(parsed.quickTeam);
         if (parsed.quickSelectedMinistry && SERVICE_FORM_MINISTRIES.some((m) => m.name === parsed.quickSelectedMinistry)) {
           setQuickSelectedMinistry(parsed.quickSelectedMinistry);
@@ -374,6 +369,46 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
     if (onDate.length === 0) return null;
     return onDate.find((s) => s.serving_team === quickTeam) || onDate[0];
   }, [services, activeQuickDate, quickTeam]);
+
+  // Quem está ministrando no culto da data do lançamento rápido
+  const [quickPreacherInput, setQuickPreacherInput] = useState<string>('');
+  const [quickPreacherDirty, setQuickPreacherDirty] = useState<boolean>(false);
+  const [savingQuickPreacher, setSavingQuickPreacher] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!quickPreacherDirty) {
+      setQuickPreacherInput(quickMatchedService?.preacher_name || '');
+    }
+  }, [quickMatchedService, quickPreacherDirty]);
+
+  const handleSaveQuickPreacher = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setSavingQuickPreacher(true);
+      setQuickFeedback(null);
+      await savePreacher({
+        serviceId: quickMatchedService?.id,
+        serviceDate: activeQuickDate,
+        servingTeam: quickTeam,
+        preacherName: quickPreacherInput,
+      });
+      setQuickPreacherDirty(false);
+      setQuickFeedback({
+        type: 'success',
+        text: quickPreacherInput.trim()
+          ? `Ministração de ${quickPreacherInput.trim()} salva com sucesso!`
+          : 'Nome de quem ministra removido.',
+      });
+      setTimeout(() => setQuickFeedback(null), 3500);
+    } catch (err: any) {
+      setQuickFeedback({
+        type: 'error',
+        text: err?.message ? `Erro ao salvar quem está ministrando: ${err.message}` : 'Erro ao salvar quem está ministrando.',
+      });
+    } finally {
+      setSavingQuickPreacher(false);
+    }
+  };
 
   // Preenche campos rápidos com o valor já salvo no banco quando não há rascunho pendente digitado
   useEffect(() => {
@@ -605,7 +640,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
     setHasPendingModalDraft(false);
     setModalDraftNotice(false);
     setEditingServiceId(null);
-    setServiceDate(todayDateStr);
+    setServiceDate(getLocalTodayIso());
     setPreacherName('');
     setServingTeam((isTeamLeader || isVolunteer) && profile?.team ? profile.team : 'Time 1');
     setMembersAttendance('');
@@ -626,7 +661,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
         const draft = JSON.parse(rawModal);
         if (!draft.editingServiceId) {
           setEditingServiceId(null);
-          setServiceDate(isVolunteerPortal ? todayDateStr : draft.serviceDate || todayDateStr);
+          setServiceDate(getLocalTodayIso());
           setServingTeam((isTeamLeader || isVolunteer) && profile?.team ? profile.team : draft.servingTeam || 'Time 1');
           setPreacherName(draft.preacherName || '');
           setMembersAttendance(draft.membersAttendance || '');
@@ -651,7 +686,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
 
     setModalDraftNotice(false);
     setEditingServiceId(null);
-    setServiceDate(todayDateStr);
+    setServiceDate(getLocalTodayIso());
     setPreacherName('');
     setServingTeam((isTeamLeader || isVolunteer) && profile?.team ? profile.team : 'Time 1');
     setMembersAttendance('');
@@ -991,6 +1026,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
                 value={quickDate}
                 onChange={(e) => {
                   setQuickDate(e.target.value);
+                  setQuickPreacherDirty(false);
                   setQuickMembersDirty(false);
                   setQuickMinistryDirty(false);
                 }}
@@ -1028,6 +1064,40 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
             <span>{quickFeedback.text}</span>
           </div>
         )}
+
+        {/* Quem está ministrando no dia */}
+        <form
+          onSubmit={handleSaveQuickPreacher}
+          className="rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 flex flex-col gap-2 sm:flex-row sm:items-end dark:border-amber-500/30 dark:bg-amber-950/20"
+        >
+          <div className="flex-1">
+            <label className="text-[11px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+              <Mic className="h-3.5 w-3.5" />
+              <span>Quem está ministrando</span>
+              <span className="normal-case font-semibold text-amber-700/80 dark:text-amber-300/80">
+                ({new Date(activeQuickDate + 'T00:00:00').toLocaleDateString('pt-BR')})
+              </span>
+            </label>
+            <input
+              type="text"
+              value={quickPreacherInput}
+              onChange={(e) => {
+                setQuickPreacherInput(e.target.value);
+                setQuickPreacherDirty(true);
+              }}
+              placeholder="Nome de quem está ministrando..."
+              className="mt-1 h-10 w-full rounded-xl border border-amber-300 bg-white px-3 text-sm font-semibold text-slate-800 focus:border-amber-500 focus:outline-none dark:border-amber-500/40 dark:bg-slate-900 dark:text-slate-100"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={savingQuickPreacher}
+            className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-bold text-white shadow-sm hover:bg-amber-600 disabled:opacity-50 transition-all active:scale-95"
+          >
+            {savingQuickPreacher ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            <span>Salvar</span>
+          </button>
+        </form>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {/* Bloco Separado 1: Quantidade de Pessoas no Culto */}
@@ -1503,7 +1573,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
                         {service.preacher_name && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30">
                             <Mic className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-                            <span>Pregador: {service.preacher_name}</span>
+                            <span>Ministrando: {service.preacher_name}</span>
                           </span>
                         )}
                       </div>
@@ -1868,7 +1938,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
                   <div className="flex items-center justify-between gap-2">
                     <label className="text-[11px] font-bold uppercase text-amber-700 dark:text-amber-400 flex items-center gap-1">
                       <Mic className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-                      <span>Pregador Responsável</span>
+                      <span>Quem está ministrando</span>
                     </label>
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                       preacherName.trim()
@@ -1882,7 +1952,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
                     type="text"
                     value={preacherName}
                     onChange={(e) => setPreacherName(e.target.value)}
-                    placeholder="Nome do pregador responsável..."
+                    placeholder="Nome de quem está ministrando..."
                     className="mt-1 w-full rounded-xl border border-amber-200 bg-white p-2.5 text-xs font-semibold text-slate-800 focus:border-amber-500 focus:outline-none dark:border-amber-500/30 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500"
                   />
                 </div>

@@ -43,20 +43,11 @@ export async function getCapturedContactCountsForDate(
 
   for (const row of filtered) {
     const meta = extractVisitorRegionMeta(row);
-    switch (meta.contact_type) {
-      case 'aceitou_jesus':
-        decisions_jesus += 1;
-        break;
-      case 'batismo':
-        baptism_decisions += 1;
-        break;
-      case 'reconciliacao':
-        reconciliations += 1;
-        break;
-      case 'visitante':
-      default:
-        visitors += 1;
-        break;
+    for (const t of meta.contact_types) {
+      if (t === 'aceitou_jesus') decisions_jesus += 1;
+      else if (t === 'batismo') baptism_decisions += 1;
+      else if (t === 'reconciliacao') reconciliations += 1;
+      else visitors += 1;
     }
   }
 

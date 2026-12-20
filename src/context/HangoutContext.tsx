@@ -27,6 +27,7 @@ import {
   updateServiceStatus as apiUpdateServiceStatus,
   saveMembersAttendanceOnly as apiSaveMembersAttendanceOnly,
   saveSingleMinistryCount as apiSaveSingleMinistryCount,
+  saveServicePreacherOnly as apiSaveServicePreacherOnly,
   saveRemainingServiceData as apiSaveRemainingServiceData,
   createVolunteer as apiCreateVolunteer,
   updateVolunteer as apiUpdateVolunteer,
@@ -59,6 +60,7 @@ interface HangoutContextType {
   returnService: (id: string, reason: string, reviewerId?: string) => Promise<void>;
   saveMembersAttendance: (params: { serviceId?: string; serviceDate: string; servingTeam: string; membersCount: number }) => Promise<void>;
   saveSingleMinistry: (params: { serviceId?: string; serviceDate: string; servingTeam: string; ministryName: string; count: number }) => Promise<void>;
+  savePreacher: (params: { serviceId?: string; serviceDate: string; servingTeam: string; preacherName: string }) => Promise<void>;
   saveRemainingService: (params: { serviceId?: string; serviceDate: string; servingTeam: string; preacherName?: string; totalVisitors: number; decisionsJesus: number; baptismDecisions: number; reconciliations: number; notes?: string }) => Promise<void>;
 
   // Ações de Escalas
@@ -191,6 +193,17 @@ export function HangoutProvider({ children }: { children: React.ReactNode }) {
     await refreshData();
   };
 
+  // Handler: Salvar apenas o nome de quem está ministrando
+  const savePreacher = async (params: {
+    serviceId?: string;
+    serviceDate: string;
+    servingTeam: string;
+    preacherName: string;
+  }) => {
+    await apiSaveServicePreacherOnly(params);
+    await refreshData();
+  };
+
   // Handler: Salvar apenas 1 Ministério (Unitário)
   const saveSingleMinistry = async (params: {
     serviceId?: string;
@@ -298,6 +311,7 @@ export function HangoutProvider({ children }: { children: React.ReactNode }) {
       returnService,
       saveMembersAttendance,
       saveSingleMinistry,
+      savePreacher,
       saveRemainingService,
       addSchedule,
       updateSchedule,

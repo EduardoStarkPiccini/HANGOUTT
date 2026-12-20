@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { normalizeContactType, mergeVisitorRegionInterests } from '@/lib/visitorRegion';
+import { normalizeContactType, mergeVisitorRegionInterests, parseContactTypes } from '@/lib/visitorRegion';
 import { syncServiceMetricsFromContacts } from '@/lib/contactServiceSync';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://gybbjalhfvwditihhlcf.supabase.co',
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5YmJqYWxoZnZ3ZGl0aWhobGNmIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MjUyMjUyNSwiZXhwIjoyMTA4MDk4NTI1fQ.VgtUw5UJaIJrqlGWmc-3XXE-8ItS1KyvilZwW1vDszg'
+  process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
 function getLocalBrazilTodayIso(): string {
@@ -74,6 +73,7 @@ export async function POST(req: NextRequest) {
       neighborhood,
       visitDate,
       contactType,
+      contactTypes,
       contactVolunteerName,
       accompanied,
       serviceId,
@@ -88,12 +88,16 @@ export async function POST(req: NextRequest) {
     }
 
     const parsedAge = age !== undefined && age !== null && String(age).trim() !== '' ? Number(age) : null;
-    const normalizedType = normalizeContactType(contactType);
+    const normalizedTypes = Array.isArray(contactTypes) && contactTypes.length > 0
+      ? parseContactTypes(contactTypes)
+      : [normalizeContactType(contactType)];
+    const normalizedType = normalizedTypes[0];
     const resolvedVisitDate = visitDate || getLocalBrazilTodayIso();
 
     const interests = mergeVisitorRegionInterests([], {
       city: city?.trim() || null,
       contact_type: normalizedType,
+      contact_types: normalizedTypes,
     });
 
     const payload = {

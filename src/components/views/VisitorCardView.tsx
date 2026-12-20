@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useHangout } from '@/context/HangoutContext';
 import { useAuth } from '@/context/AuthContext';
 import { ContactType } from '@/types/hangout';
-import { CONTACT_TYPE_OPTIONS } from '@/lib/visitorRegion';
+import { CONTACT_TYPE_OPTIONS, parseContactTypes } from '@/lib/visitorRegion';
 import { 
   ClipboardList, 
   CheckCircle2, 
@@ -39,7 +39,11 @@ export const VisitorCardView: React.FC = () => {
   const [age, setAge] = useState<string>('');
   const [phone, setPhone] = useState('');
   const [neighborhood, setNeighborhood] = useState('');
-  const [contactType, setContactType] = useState<ContactType>('visitante');
+  // Várias opções podem ser marcadas ao mesmo tempo (ex: visitante + aceitou Jesus)
+  const [contactTypes, setContactTypes] = useState<ContactType[]>(['visitante']);
+  const contactType = contactTypes[0];
+  const toggleContactType = (t: ContactType) =>
+    setContactTypes((prev) => (prev.includes(t) ? (prev.length > 1 ? prev.filter((x) => x !== t) : prev) : parseContactTypes([...prev, t])));
   const [visitDate, setVisitDate] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -128,6 +132,7 @@ export const VisitorCardView: React.FC = () => {
         phone: phone.trim() || undefined,
         neighborhood: neighborhood.trim() || undefined,
         contact_type: contactType,
+        contact_types: contactTypes,
         visit_date: visitDate,
         accompanied: false
       });
@@ -137,7 +142,7 @@ export const VisitorCardView: React.FC = () => {
       setAge('');
       setPhone('');
       setNeighborhood('');
-      setContactType('visitante');
+      setContactTypes(['visitante']);
 
       setTimeout(() => setSuccessMessage(false), 4000);
     } catch (err: any) {
@@ -208,16 +213,16 @@ export const VisitorCardView: React.FC = () => {
               {/* Classificação do Contato */}
               <div>
                 <label className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300 block mb-2">
-                  Classificação no Culto *
+                  Classificação no Culto * <span className="normal-case font-medium text-slate-500">(pode marcar mais de uma)</span>
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {CONTACT_TYPE_OPTIONS.map((opt) => (
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => setContactType(opt.value)}
+                      onClick={() => toggleContactType(opt.value)}
                       className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-bold transition-all ${
-                        contactType === opt.value
+                        contactTypes.includes(opt.value)
                           ? opt.activeClass
                           : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                       }`}

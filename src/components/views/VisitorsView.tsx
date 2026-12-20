@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useHangout } from '@/context/HangoutContext';
 import { useAuth } from '@/context/AuthContext';
 import { ContactType, DEFAULT_IGROUP_CITIES, ServiceVisitor } from '@/types/hangout';
-import { CONTACT_TYPE_OPTIONS, normalizeContactType } from '@/lib/visitorRegion';
+import { CONTACT_TYPE_OPTIONS, normalizeContactType, parseContactTypes } from '@/lib/visitorRegion';
 import { 
   Users, 
   Search, 
@@ -95,7 +95,10 @@ export const VisitorsView: React.FC<VisitorsViewProps> = ({ isVolunteerPortal = 
   const [selectedCityOption, setSelectedCityOption] = useState<string>('');
   const [customCityInput, setCustomCityInput] = useState<string>('');
   const [neighborhood, setNeighborhood] = useState('');
-  const [contactType, setContactType] = useState<ContactType>('visitante');
+  // Várias opções podem ser marcadas ao mesmo tempo (ex: visitante + aceitou Jesus)
+  const [contactTypes, setContactTypes] = useState<ContactType[]>(['visitante']);
+  const toggleContactType = (t: ContactType) =>
+    setContactTypes((prev) => (prev.includes(t) ? (prev.length > 1 ? prev.filter((x) => x !== t) : prev) : parseContactTypes([...prev, t])));
   const [visitDate, setVisitDate] = useState(() => getLocalTodayIso());
 
   // Abrir Modal para Criar
@@ -107,7 +110,7 @@ export const VisitorsView: React.FC<VisitorsViewProps> = ({ isVolunteerPortal = 
     setSelectedCityOption('');
     setCustomCityInput('');
     setNeighborhood('');
-    setContactType('visitante');
+    setContactTypes(['visitante']);
     setVisitDate(todayDateStr);
     setIsModalOpen(true);
   };
@@ -133,7 +136,7 @@ export const VisitorsView: React.FC<VisitorsViewProps> = ({ isVolunteerPortal = 
       }
     }
     setNeighborhood(visitor.neighborhood || '');
-    setContactType(normalizeContactType(visitor.contact_type));
+    setContactTypes(visitor.contact_types && visitor.contact_types.length > 0 ? visitor.contact_types : [normalizeContactType(visitor.contact_type)]);
     setVisitDate(visitor.visit_date || todayDateStr);
     setIsModalOpen(true);
   };
@@ -163,7 +166,8 @@ export const VisitorsView: React.FC<VisitorsViewProps> = ({ isVolunteerPortal = 
           age: age.trim() ? parseInt(age, 10) : undefined,
           city: resolvedCity || undefined,
           neighborhood: neighborhood.trim() || undefined,
-          contact_type: contactType,
+          contact_type: contactTypes[0],
+          contact_types: contactTypes,
           visit_date: finalVisitDate,
         });
       } else {
@@ -185,7 +189,8 @@ export const VisitorsView: React.FC<VisitorsViewProps> = ({ isVolunteerPortal = 
           age: age.trim() ? parseInt(age, 10) : undefined,
           city: resolvedCity || undefined,
           neighborhood: neighborhood.trim() || undefined,
-          contact_type: contactType,
+          contact_type: contactTypes[0],
+          contact_types: contactTypes,
           visit_date: finalVisitDate,
           contact_volunteer_name: profile?.full_name || undefined,
           notes: teamTag,
@@ -313,7 +318,7 @@ export const VisitorsView: React.FC<VisitorsViewProps> = ({ isVolunteerPortal = 
     const targetList = isVolunteerPortal || activeSubTab === 'active' ? active : archived;
 
     const filtered = targetList.filter((v) => {
-      if (contactTypeFilter !== 'all' && normalizeContactType(v.contact_type) !== contactTypeFilter) {
+      if (contactTypeFilter !== 'all' && !(v.contact_types && v.contact_types.length > 0 ? v.contact_types : [normalizeContactType(v.contact_type)]).includes(contactTypeFilter)) {
         return false;
       }
       const q = searchTerm.toLowerCase();
@@ -493,10 +498,17 @@ export const VisitorsView: React.FC<VisitorsViewProps> = ({ isVolunteerPortal = 
                   {/* Cabeçalho do Card */}
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className={`mb-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${typeMeta.badgeClass}`}>
-                        <span>{typeMeta.emoji}</span>
-                        <span>{typeMeta.label}</span>
-                      </span>
+                      <div className="mb-1.5 flex flex-wrap gap-1">
+                        {(v.contact_types && v.contact_types.length > 0 ? v.contact_types : [typeMeta.value]).map((t) => {
+                          const tm = CONTACT_TYPE_OPTIONS.find((o) => o.value === t) || typeMeta;
+                          return (
+                            <span key={t} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${tm.badgeClass}`}>
+                              <span>{tm.emoji}</span>
+                              <span>{tm.label}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
                       <h3 className="text-base font-black text-slate-900 dark:text-white leading-snug">{v.full_name}</h3>
                       {v.age ? (
                         <span className="mt-0.5 inline-block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -645,7 +657,7 @@ export const VisitorsView: React.FC<VisitorsViewProps> = ({ isVolunteerPortal = 
                   {editingVisitor ? 'Editar Contato Captado' : 'Nova Captação de Contato'}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Selecione o tipo de contato e preencha os dados abaixo
+                  Marque uma ou mais opções e preencha os dados abaixo
                 </p>
               </div>
               <button
@@ -662,16 +674,17 @@ export const VisitorsView: React.FC<VisitorsViewProps> = ({ isVolunteerPortal = 
               {/* Classificação do Contato */}
               <div>
                 <label className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300 block mb-2">
-                  Classificação no Culto *
+                  Classificação no Culto * <span className="normal-case font-medium text-slate-500">(pode marcar mais de uma)</span>
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {CONTACT_TYPE_OPTIONS.map((opt) => (
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => setContactType(opt.value)}
+                      onClick={() => toggleContactType(opt.value)}
+                      aria-pressed={contactTypes.includes(opt.value)}
                       className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-bold transition-all ${
-                        contactType === opt.value
+                        contactTypes.includes(opt.value)
                           ? opt.activeClass
                           : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                       }`}
