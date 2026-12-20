@@ -961,24 +961,66 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
     };
   }, [filteredServices]);
 
-  // Dados para o Gráfico de Evolução (ordenados cronologicamente)
-  const chartData = useMemo(() => {
-    const sorted = [...filteredServices].sort(
-      (a, b) => new Date(a.service_date).getTime() - new Date(b.service_date).getTime()
-    );
+  // Gráfico de Evolução: período próprio (mês, semestre ou ano)
+  const MONTH_ABBR = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  const MONTH_FULL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const [chartMode, setChartMode] = useState<'month' | 'semester' | 'year'>('month');
+  const [chartYear, setChartYear] = useState<string>(() => getLocalTodayIso().slice(0, 4));
+  const [chartMonth, setChartMonth] = useState<number>(() => Number(getLocalTodayIso().slice(5, 7)));
+  const [chartSemester, setChartSemester] = useState<1 | 2>(() => (Number(getLocalTodayIso().slice(5, 7)) <= 6 ? 1 : 2));
 
-    return sorted.map((s) => ({
-      id: s.id,
-      dateLabel: new Date(s.service_date + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
-      present: (s.members_attendance || 0) + (s.total_visitors || 0),
-      members: s.members_attendance || 0,
-      visitors: s.total_visitors || 0,
-      decisions: s.decisions_jesus || 0,
-      baptisms: s.baptism_decisions || 0,
-      reconciliations: s.reconciliations || 0,
-      volunteers: getServiceTotalVolunteers(s),
-    }));
-  }, [filteredServices]);
+  const chartYearOptions = useMemo(() => {
+    const set = new Set<string>([getLocalTodayIso().slice(0, 4)]);
+    for (const s of services) if (s.service_date) set.add(s.service_date.slice(0, 4));
+    return Array.from(set).sort();
+  }, [services]);
+
+  const chartServices = useMemo(
+    () => services.filter((s) => s.service_date && (selectedTeamFilter === 'all' || s.serving_team === selectedTeamFilter)),
+    [services, selectedTeamFilter]
+  );
+
+  const chartData = useMemo(() => {
+    const toPoint = (list: Service[]) => ({
+      present: list.reduce((acc, s) => acc + (s.members_attendance || 0) + (s.total_visitors || 0), 0),
+      members: list.reduce((acc, s) => acc + (s.members_attendance || 0), 0),
+      visitors: list.reduce((acc, s) => acc + (s.total_visitors || 0), 0),
+      decisions: list.reduce((acc, s) => acc + (s.decisions_jesus || 0), 0),
+      baptisms: list.reduce((acc, s) => acc + (s.baptism_decisions || 0), 0),
+      reconciliations: list.reduce((acc, s) => acc + (s.reconciliations || 0), 0),
+      volunteers: list.reduce((acc, s) => acc + getServiceTotalVolunteers(s), 0),
+    });
+
+    if (chartMode === 'month') {
+      const key = `${chartYear}-${String(chartMonth).padStart(2, '0')}`;
+      return chartServices
+        .filter((s) => s.service_date.startsWith(key))
+        .sort((a, b) => a.service_date.localeCompare(b.service_date))
+        .map((s) => ({
+          id: s.id,
+          dateLabel: new Date(s.service_date + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+          cultos: 1,
+          ...toPoint([s]),
+        }));
+    }
+
+    // Semestre / ano: um ponto por mês com o total dos cultos daquele mês
+    const months = chartMode === 'year' ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : chartSemester === 1 ? [1, 2, 3, 4, 5, 6] : [7, 8, 9, 10, 11, 12];
+    return months
+      .map((m) => {
+        const key = `${chartYear}-${String(m).padStart(2, '0')}`;
+        const list = chartServices.filter((s) => s.service_date.startsWith(key));
+        return { id: key, dateLabel: MONTH_ABBR[m - 1], cultos: list.length, ...toPoint(list) };
+      })
+      .filter((p) => p.cultos > 0);
+  }, [chartServices, chartMode, chartYear, chartMonth, chartSemester]);
+
+  const chartPeriodLabel =
+    chartMode === 'month'
+      ? `${MONTH_FULL[chartMonth - 1]} de ${chartYear}`
+      : chartMode === 'semester'
+        ? `${chartSemester}º semestre de ${chartYear}`
+        : `Ano ${chartYear}`;
 
   const maxChartVal = useMemo(() => {
     if (chartData.length === 0) return 50;
@@ -994,11 +1036,12 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
   const presentTrend = useMemo(() => {
     if (chartData.length < 2) return null;
     const last = chartData[chartData.length - 1].present;
+    const unit = chartMode === 'month' ? 'culto' : 'mês';
     const prev = chartData[chartData.length - 2].present;
     const diff = last - prev;
     const pct = prev > 0 ? Math.round((diff / prev) * 100) : null;
-    return { diff, pct, up: diff >= 0 };
-  }, [chartData]);
+    return { diff, pct, up: diff >= 0, unit };
+  }, [chartData, chartMode]);
 
   return (
     <div className="space-y-6 pb-20 lg:pb-8">
@@ -1436,20 +1479,84 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
       </div>
 
       {/* Gráfico de Evolução dos Cultos: só pastores, conselho e líderes de ministério (nunca no link do voluntário) */}
-      {!isVolunteerPortal && isBaseLeader && chartData.length > 0 && (
+      {!isVolunteerPortal && isBaseLeader && (
         <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
             <div>
               <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <BarChart2 className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                 <span>Evolução por Culto</span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Pessoas presentes, pessoas servindo, membros, visitantes, decisões, reconciliações e batismos culto a culto
+                {chartMode === 'month'
+                  ? `Culto a culto — ${chartPeriodLabel}`
+                  : `Total de cada mês — ${chartPeriodLabel}`}
               </p>
             </div>
 
-              {presentTrend && (
+              <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+                {(
+                  [
+                    { key: 'month', label: 'Mês' },
+                    { key: 'semester', label: 'Semestre' },
+                    { key: 'year', label: 'Ano' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setChartMode(opt.key)}
+                    className={`rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+                      chartMode === opt.key
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {chartMode === 'month' && (
+                <select
+                  value={chartMonth}
+                  onChange={(e) => setChartMonth(Number(e.target.value))}
+                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                >
+                  {MONTH_FULL.map((m, i) => (
+                    <option key={m} value={i + 1}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {chartMode === 'semester' && (
+                <select
+                  value={chartSemester}
+                  onChange={(e) => setChartSemester(Number(e.target.value) === 2 ? 2 : 1)}
+                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                >
+                  <option value={1}>1º semestre (Jan–Jun)</option>
+                  <option value={2}>2º semestre (Jul–Dez)</option>
+                </select>
+              )}
+
+              <select
+                value={chartYear}
+                onChange={(e) => setChartYear(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                {chartYearOptions.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {presentTrend && (
               <span
                 className={`inline-flex items-center gap-1 self-start rounded-full px-3 py-1 text-xs font-black ${
                   presentTrend.up
@@ -1462,13 +1569,17 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
                 <span>
                   {presentTrend.diff >= 0 ? '+' : ''}
                   {presentTrend.diff} pessoas
-                  {presentTrend.pct !== null ? ` (${presentTrend.pct >= 0 ? '+' : ''}${presentTrend.pct}%)` : ''} no último culto
+                  {presentTrend.pct !== null ? ` (${presentTrend.pct >= 0 ? '+' : ''}${presentTrend.pct}%)` : ''} no último {presentTrend.unit}
                 </span>
               </span>
             )}
           </div>
 
-          {/* Gráfico de montanha: evolução culto a culto */}
+          {chartData.length === 0 ? (
+            <div className="mt-4 flex h-40 items-center justify-center rounded-2xl border border-dashed border-slate-200 text-xs font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
+              Nenhum culto lançado em {chartPeriodLabel}.
+            </div>
+          ) : (
           <div className="mt-4 h-80 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={chartData} margin={{ top: 24, right: 16, left: -8, bottom: 0 }}>
@@ -1487,7 +1598,11 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
                 <YAxis tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} allowDecimals={false} />
                 <Tooltip
                   contentStyle={{ borderRadius: 12, border: '1px solid #E2E8F0', fontSize: 12 }}
-                  labelFormatter={(label) => `Culto de ${label}`}
+                  labelFormatter={(label, payload) => {
+                    if (chartMode === 'month') return `Culto de ${label}`;
+                    const n = (payload?.[0]?.payload as { cultos?: number } | undefined)?.cultos || 0;
+                    return `${label} de ${chartYear} — ${n} ${n === 1 ? 'culto' : 'cultos'}`;
+                  }}
                 />
                 <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} iconType="circle" />
                 <Area
@@ -1526,6 +1641,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
               </ComposedChart>
             </ResponsiveContainer>
           </div>
+          )}
         </div>
       )}
 
