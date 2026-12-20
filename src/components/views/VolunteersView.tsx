@@ -482,15 +482,6 @@ export const VolunteersView: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           {isBaseLeader && (
             <button
-              onClick={() => handleOpenCreateLeaderModal()}
-              className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-100 active:scale-95 transition-all dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
-            >
-              <Crown className="h-4 w-4" />
-              <span>Cadastrar Líder</span>
-            </button>
-          )}
-          {isBaseLeader && (
-            <button
               onClick={() => {
                 setMinistryError(null);
                 setNewMinistryName('');
@@ -610,73 +601,6 @@ export const VolunteersView: React.FC = () => {
             })}
           </div>
 
-          {/* Card de Líderes do Ministério Selecionado */}
-          {selectedMinistryFilter !== 'all' && (
-            <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 dark:border-amber-500/20 dark:bg-amber-950/20">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-amber-500 text-white">
-                    <Crown className="h-3.5 w-3.5" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-black text-slate-900 dark:text-white">
-                      Líderes do Ministério — {selectedMinistryFilter}
-                    </h4>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Responsáveis vinculados à liderança deste ministério
-                    </p>
-                  </div>
-                </div>
-                {isBaseLeader && (
-                  <button
-                    onClick={() => handleOpenCreateLeaderModal(selectedMinistryFilter)}
-                    className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700 transition-colors"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" />
-                    <span>Vincular Líder</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-2">
-                {isLoadingLeaders && (leadersByMinistry[selectedMinistryFilter] || []).length === 0 ? (
-                  <span className="text-xs text-slate-500 dark:text-slate-400">Carregando líderes...</span>
-                ) : (leadersByMinistry[selectedMinistryFilter] || []).length === 0 ? (
-                  <span className="text-xs italic text-slate-500 dark:text-slate-400">
-                    Nenhum líder vinculado a {selectedMinistryFilter} até o momento.
-                  </span>
-                ) : (
-                  (leadersByMinistry[selectedMinistryFilter] || []).map((leader) => (
-                    <div
-                      key={leader.id}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs dark:border-amber-500/30 dark:bg-slate-900 dark:text-slate-100"
-                    >
-                      <Crown className="h-3 w-3 text-amber-500 shrink-0" />
-                      <span>{leader.full_name}</span>
-                      {isBaseLeader && (
-                        <>
-                          <button
-                            onClick={() => handleOpenEditLeaderModal(leader)}
-                            className="ml-1 rounded-md p-0.5 text-slate-400 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800 dark:hover:text-blue-400"
-                            title="Editar ministérios do líder"
-                          >
-                            <Edit2 className="h-3 w-3" />
-                          </button>
-                          <button
-                            onClick={() => handleRemoveLeaderFromMinistry(leader, selectedMinistryFilter)}
-                            className="rounded-md p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/20 dark:hover:text-rose-400"
-                            title={`Desvincular de ${selectedMinistryFilter}`}
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -783,17 +707,12 @@ export const VolunteersView: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
               <Building2 className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-              <span>Painel dos 9 Ministérios Oficiais</span>
+              <span>Voluntários por Ministério</span>
             </h3>
-            {isBaseLeader && (
-              <button
-                onClick={() => handleOpenCreateLeaderModal()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition-colors"
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-                <span>Cadastrar / Vincular Líder</span>
-              </button>
-            )}
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm">
+              <Users className="h-3.5 w-3.5" />
+              <span>{volunteers.length} {volunteers.length === 1 ? 'voluntário servindo' : 'voluntários servindo'} no total</span>
+            </span>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -832,61 +751,6 @@ export const VolunteersView: React.FC = () => {
                       {min.description}
                     </p>
 
-                    {/* Líderes deste ministério */}
-                    <div className="mt-3.5 rounded-2xl bg-slate-50 p-3 border border-slate-100 dark:bg-slate-950/50 dark:border-slate-800">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                          <Crown className="h-3 w-3 text-amber-500" />
-                          <span>Líderes ({minLeaders.length})</span>
-                        </span>
-                        {isBaseLeader && (
-                          <button
-                            onClick={() => handleOpenCreateLeaderModal(min.name)}
-                            className="text-[10px] font-bold text-amber-600 hover:underline dark:text-amber-400"
-                          >
-                            + Vincular
-                          </button>
-                        )}
-                      </div>
-
-                      {minLeaders.length === 0 ? (
-                        <p className="text-[11px] italic text-slate-400 dark:text-slate-500">
-                          Sem líder vinculado
-                        </p>
-                      ) : (
-                        <div className="flex flex-wrap gap-1.5">
-                          {minLeaders.map((leader) => (
-                            <span
-                              key={leader.id}
-                              className="inline-flex items-center gap-1 rounded-lg border border-amber-200/80 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:border-amber-500/30 dark:bg-slate-900 dark:text-slate-200"
-                            >
-                              {isBaseLeader ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenEditLeaderModal(leader)}
-                                  className="hover:text-blue-600 dark:hover:text-blue-400"
-                                  title="Editar vínculos do líder"
-                                >
-                                  {leader.full_name}
-                                </button>
-                              ) : (
-                                <span>{leader.full_name}</span>
-                              )}
-                              {isBaseLeader && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveLeaderFromMinistry(leader, min.name)}
-                                  className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
-                                  title={`Desvincular de ${min.name}`}
-                                >
-                                  <X className="h-2.5 w-2.5" />
-                                </button>
-                              )}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
                   </div>
 
                   <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
