@@ -1,5 +1,6 @@
 'use client';
 
+import { servicePresence } from '@/lib/servicePresence';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
@@ -81,7 +82,7 @@ export const HomeView: React.FC = () => {
     const lastDate = past.reduce((max, s) => (s.service_date > max ? s.service_date : max), past[0].service_date);
     const sameDay = past.filter((s) => s.service_date === lastDate);
     // A contagem do culto já inclui os visitantes
-    const people = sameDay.reduce((acc, s) => acc + Math.max(s.members_attendance || 0, s.total_visitors || 0), 0);
+    const people = sameDay.reduce((acc, s) => acc + servicePresence(s.service_date, s.members_attendance || 0, s.total_visitors || 0), 0);
     const visitors = sameDay.reduce((acc, s) => acc + (s.total_visitors || 0), 0);
     const d = new Date(lastDate + 'T00:00:00');
     const wd = d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');

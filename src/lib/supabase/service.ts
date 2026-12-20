@@ -1,4 +1,5 @@
 import { supabase } from './client';
+import { servicePresence } from '@/lib/servicePresence';
 import { 
   Service, 
   Ministry, 
@@ -122,7 +123,7 @@ export async function fetchDashboardMetrics(monthFilter?: string): Promise<Dashb
       const item = monthMap[monthKey];
       item.members += (s.members_attendance || 0);
       item.visitors += (s.total_visitors || 0);
-      item.attendance += Math.max(s.members_attendance || 0, s.total_visitors || 0);
+      item.attendance += servicePresence(s.service_date, s.members_attendance || 0, s.total_visitors || 0);
       item.decisions_jesus += (s.decisions_jesus || 0);
       item.baptisms += (s.baptism_decisions || 0);
       item.reconciliations += (s.reconciliations || 0);
@@ -268,7 +269,7 @@ function sanitizeServicePayload(service: Partial<Service>): Record<string, any> 
 
 export async function createService(service: Omit<Service, 'id' | 'created_at'>): Promise<Service | null> {
   const payload = sanitizeServicePayload(service);
-  payload.total_attendance = Math.max(Number(service.members_attendance) || 0, Number(service.total_visitors) || 0);
+  payload.total_attendance = servicePresence(service.service_date, Number(service.members_attendance) || 0, Number(service.total_visitors) || 0);
   payload.volunteers_served_ids = service.volunteers_served_ids || [];
 
   const { data, error } = await supabase
@@ -291,7 +292,7 @@ export async function updateService(id: string, updates: Partial<Service>): Prom
   if (updates.members_attendance !== undefined || updates.total_visitors !== undefined) {
     const members = Number(updates.members_attendance ?? 0) || 0;
     const visitors = Number(updates.total_visitors ?? 0) || 0;
-    payload.total_attendance = Math.max(members, visitors);
+    payload.total_attendance = servicePresence(updates.service_date, members, visitors);
   }
 
   const { data, error } = await supabase
@@ -405,7 +406,7 @@ export async function saveMembersAttendanceOnly(params: {
       .from('services')
       .update({
         members_attendance: membersCount,
-        total_attendance: Math.max(membersCount, visitors),
+        total_attendance: servicePresence(params.serviceDate, membersCount, visitors),
         updated_at: new Date().toISOString(),
       })
       .eq('id', existing.id)
@@ -430,7 +431,7 @@ export async function saveMembersAttendanceOnly(params: {
         decisions_jesus: captured.decisions_jesus,
         baptism_decisions: captured.baptism_decisions,
         reconciliations: captured.reconciliations,
-        total_attendance: Math.max(membersCount, captured.visitors),
+        total_attendance: servicePresence(params.serviceDate, membersCount, captured.visitors),
         volunteers_served_count: 0,
         volunteers_served_ids: [],
         ministry_breakdown: {},
@@ -587,7 +588,7 @@ export async function saveRemainingServiceData(params: {
         baptism_decisions: baptisms,
         reconciliations,
         notes: cleanNotes,
-        total_attendance: Math.max(members, visitors),
+        total_attendance: servicePresence(existing.service_date, members, visitors),
         volunteers_served_count: totalVolunteers,
         updated_at: new Date().toISOString(),
       })

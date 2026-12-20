@@ -1,5 +1,6 @@
 'use client';
 
+import { servicePresence } from '@/lib/servicePresence';
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, LabelList } from 'recharts';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useHangout } from '@/context/HangoutContext';
@@ -983,7 +984,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
   const chartData = useMemo(() => {
     const toPoint = (list: Service[]) => ({
       // Pessoas presentes = contagem do culto (já inclui os visitantes)
-      present: list.reduce((acc, s) => acc + Math.max(s.members_attendance || 0, s.total_visitors || 0), 0),
+      present: list.reduce((acc, s) => acc + servicePresence(s.service_date, s.members_attendance || 0, s.total_visitors || 0), 0),
       members: list.reduce((acc, s) => acc + (s.members_attendance || 0), 0),
       visitors: list.reduce((acc, s) => acc + (s.total_visitors || 0), 0),
       decisions: list.reduce((acc, s) => acc + (s.decisions_jesus || 0), 0),

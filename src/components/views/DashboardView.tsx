@@ -1,5 +1,6 @@
 'use client';
 
+import { servicePresence } from '@/lib/servicePresence';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useHangout } from '@/context/HangoutContext';
 import { authFetch } from '@/lib/supabase/authFetch';
@@ -115,6 +116,7 @@ function aggregateServicesWithContacts(
   const byDate: Record<
     string,
     {
+      date: string;
       celebracoes: number;
       members: number;
       svcVisitantes: number;
@@ -132,6 +134,7 @@ function aggregateServicesWithContacts(
   const ensureDate = (dateKey: string) => {
     if (!byDate[dateKey]) {
       byDate[dateKey] = {
+        date: dateKey,
         celebracoes: 0,
         members: 0,
         svcVisitantes: 0,
@@ -192,8 +195,7 @@ function aggregateServicesWithContacts(
         reconciliacoes: acc.reconciliacoes + reconciliacoes,
         decisoes: acc.decisoes + decisoes,
         batismos: acc.batismos + batismos,
-        // A contagem do culto (membros) já inclui os visitantes; só usa os visitantes se a contagem não foi lançada
-        participacoes: acc.participacoes + Math.max(b.members, visitantes),
+        participacoes: acc.participacoes + servicePresence(b.date, b.members, visitantes),
       };
     },
     {
@@ -411,7 +413,7 @@ export const DashboardView: React.FC = () => {
   const monthlyGrowth = useMemo(() => {
     const currentTotal = monthAggregated.participacoes;
     const prevTotal = prevMonthServices.reduce(
-      (acc, s) => acc + Math.max(s.members_attendance || 0, s.total_visitors || 0),
+      (acc, s) => acc + servicePresence(s.service_date, s.members_attendance || 0, s.total_visitors || 0),
       0
     );
 

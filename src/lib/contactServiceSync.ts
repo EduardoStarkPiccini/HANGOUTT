@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { servicePresence } from '@/lib/servicePresence';
 import { extractVisitorRegionMeta } from '@/lib/visitorRegion';
 
 export interface CapturedContactCounts {
@@ -99,7 +100,7 @@ export async function syncServiceMetricsFromContacts(
   );
 
   const members = Number(targetService.members_attendance) || 0;
-  const totalAttendance = Math.max(members, counts.visitors); // a contagem do culto já inclui os visitantes
+  const totalAttendance = servicePresence(targetService.service_date, members, counts.visitors);
 
   await client
     .from('services')
