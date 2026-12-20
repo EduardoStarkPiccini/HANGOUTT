@@ -1435,8 +1435,8 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
         </div>
       </div>
 
-      {/* Gráfico de Evolução dos Cultos (oculto no link do voluntário) */}
-      {!isVolunteerPortal && chartData.length > 0 && (
+      {/* Gráfico de Evolução dos Cultos: só pastores, conselho e líderes de ministério (nunca no link do voluntário) */}
+      {!isVolunteerPortal && isBaseLeader && chartData.length > 0 && (
         <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
             <div>
