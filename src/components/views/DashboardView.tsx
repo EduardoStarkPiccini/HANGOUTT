@@ -255,6 +255,7 @@ export const DashboardView: React.FC = () => {
 
   // iGrupos: quantidade atual de grupos por cidade (mesmas cidades cadastradas na aba iGrupos)
   const [igroupCities, setIgroupCities] = useState<{ city: string; count: number }[] | null>(null);
+  const [igroupTotal, setIgroupTotal] = useState<number>(0);
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -273,10 +274,13 @@ export const DashboardView: React.FC = () => {
         }
         const labelFor = (key: string) =>
           cities.find((c) => norm(c) === key) || groups.find((g) => g.city && norm(g.city) === key)?.city || key;
-        const list = Array.from(counts.entries())
-          .map(([key, count]) => ({ city: labelFor(key), count }))
-          .sort((a, b) => a.city.localeCompare(b.city, 'pt-BR'));
-        if (!cancelled) setIgroupCities(list);
+        // No Dashboard aparecem só Cachoeirinha e Gravataí
+        const SHOWN_CITIES = ['cachoeirinha', 'gravataí'];
+        const list = SHOWN_CITIES.map((key) => ({ city: labelFor(key) === key ? key.charAt(0).toUpperCase() + key.slice(1) : labelFor(key), count: counts.get(key) || 0 }));
+        if (!cancelled) {
+          setIgroupCities(list);
+          setIgroupTotal(list.reduce((acc, c) => acc + c.count, 0));
+        }
       } catch {
         // seção opcional
       }
@@ -967,12 +971,12 @@ export const DashboardView: React.FC = () => {
         {igroupCities && igroupCities.length > 0 && (
           <section className="border-t border-white/15 px-6 py-10 sm:px-12">
             <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">iGrupos</h3>
-            <p className="text-xs text-white/85">Quantidade atual de grupos em cada cidade</p>
+            <p className="text-xs text-white/85">Quantidade atual de iGrupos em cada cidade</p>
 
-            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className={`${cardCls} flex flex-col items-center justify-center px-3 py-6 text-center bg-white/10`}>
                 <p className="text-4xl font-bold tabular-nums sm:text-5xl">
-                  {igroupCities.reduce((acc, c) => acc + c.count, 0)}
+                  {igroupTotal}
                 </p>
                 <p className="mt-1.5 text-xs font-semibold">iGrupos no total</p>
               </div>
@@ -980,7 +984,7 @@ export const DashboardView: React.FC = () => {
                 <div key={c.city} className={`${cardCls} flex flex-col items-center justify-center px-3 py-6 text-center`}>
                   <p className="text-4xl font-bold tabular-nums sm:text-5xl">{c.count}</p>
                   <p className="mt-1.5 text-xs font-semibold">
-                    {c.count === 1 ? 'grupo' : 'grupos'} em {c.city}
+                    {c.count === 1 ? 'iGrupo' : 'iGrupos'} em {c.city}
                   </p>
                 </div>
               ))}
