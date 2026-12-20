@@ -5,7 +5,8 @@ import { useHangout } from '@/context/HangoutContext';
 import { authFetch } from '@/lib/supabase/authFetch';
 import { useAuth } from '@/context/AuthContext';
 import { extractVisitorRegionMeta } from '@/lib/visitorRegion';
-import { generateDashboardPdf } from '@/lib/dashboardPdfExport';
+import { generateOutsidePdf, type OutsideOrgChart } from '@/lib/outsidePdfExport';
+import { OFFICIAL_MINISTRIES } from '@/lib/supabase/service';
 import { HangoutCloudIcon } from '@/components/ui/HangoutCloudIcon';
 import { Service, ServiceVisitor } from '@/types/hangout';
 import type { DashboardHighlight } from '@/app/api/dashboard/highlights/route';
@@ -290,6 +291,60 @@ export const DashboardView: React.FC = () => {
     };
   }, []);
 
+  // Organograma Outside: montado a partir da aba Estrutura da Liderança
+  const [orgChart, setOrgChart] = useState<OutsideOrgChart | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await authFetch('/api/leadership?scope=tree', { cache: 'no-store' });
+        if (!res.ok) return; // só quem tem acesso à Estrutura da Liderança vê o organograma
+        const data = await res.json();
+        const pastors: { name: string; title?: string }[] = Array.isArray(data.pastors) ? data.pastors : [];
+        const couples: { names: string; ministries?: string[] }[] = Array.isArray(data.councilCouples) ? data.councilCouples : [];
+        const customs: { name: string }[] = Array.isArray(data.customMinistries) ? data.customMinistries : [];
+        const treeLeaders: Record<string, { name: string }[]> = data.treeLeaders && typeof data.treeLeaders === 'object' ? data.treeLeaders : {};
+
+        // Conselho: cada pessoa dos casais aparece separada
+        const council: string[] = [];
+        for (const c of couples) {
+          for (const n of String(c.names || '').split(/\s*&\s*/)) {
+            const name = n.trim();
+            if (name && !council.some((x) => x.toLowerCase() === name.toLowerCase())) council.push(name);
+          }
+        }
+
+        // Ministérios na mesma ordem da Estrutura da Liderança (oficiais + exclusivos)
+        const names: string[] = [];
+        for (const m of [...OFFICIAL_MINISTRIES.map((o) => o.name), ...customs.map((c) => c.name)]) {
+          if (m && !names.some((x) => x.toLowerCase() === m.toLowerCase())) names.push(m);
+        }
+        for (const key of Object.keys(treeLeaders)) {
+          if (!names.some((x) => x.toLowerCase() === key.toLowerCase())) names.push(key);
+        }
+        const ministries = names
+          .map((name) => {
+            const leaders = (treeLeaders[name] || []).map((l) => l.name).filter(Boolean);
+            const heads = couples
+              .filter((c) => (c.ministries || []).some((m) => m.toLowerCase() === name.toLowerCase()))
+              .map((c) => String(c.names || '').replace(/\s*&\s*/g, ' e '))
+              .join(', ');
+            return { name, leaders, heads: heads || undefined };
+          })
+          .filter((m) => m.leaders.length > 0 || m.heads);
+
+        if (!cancelled && (pastors.length > 0 || council.length > 0 || ministries.length > 0)) {
+          setOrgChart({ pastors: pastors.map((p) => ({ name: p.name, title: p.title })), council, ministries });
+        }
+      } catch {
+        // seção opcional
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Eventos especiais do mês (Copa do Mundo, conferências etc.) — aparecem só como adendo no mês
   const eventHighlights = useMemo(() => highlights.filter((h) => !isRevivalHighlight(h)), [highlights]);
 
@@ -547,46 +602,43 @@ export const DashboardView: React.FC = () => {
     ];
   }, [revivalNightData, activePeriodYear]);
 
-  // Exportar toda a aba do Dashboard para PDF estilo apresentação (Branco & Azul Claro)
+  // Baixar o Dashboard em PDF no mesmo visual do modelo (inclui iGrupos e Organograma)
   const handleDownloadPdf = async () => {
     try {
       setIsExportingPdf(true);
-      await generateDashboardPdf({
-        selectedMonthKey: selectedMonth,
-        currentPeriodLabel,
-        totalNewPeople,
-        totalBaptisms,
-        totalDecisionsJesus,
-        monthlyGrowth,
-        monthServicesCount: monthServices.length,
-        chartData,
+      await generateOutsidePdf({
+        fileName: `Hangout - Resultados ${activePeriodYear}.pdf`,
         bigNumbers: {
           scopeLabel: bigNumbersData.scopeLabel,
           stats: bigNumbersData.stats,
           volunteersCount: volunteers.length,
           eventsCount: bigNumbersData.eventsCount,
         },
-        monthsFilterLabel,
-        months: visibleMonths.map((m) => ({
-          key: m.key,
-          shortName: m.shortName,
-          year: m.year,
-          label: m.label,
-          stats: monthlyStatsMap[m.key]?.stats || {
-            celebracoes: 0,
-            visitantes: 0,
-            voluntarios: 0,
-            reconciliacoes: 0,
-            decisoes: 0,
-            batismos: 0,
-            participacoes: 0,
-          },
-          highlights: monthlyStatsMap[m.key]?.highlights || [],
-        })),
-        highlightSlides: highlightCardsData,
+        year: activePeriodYear,
+        months: visibleMonths.map((m) => {
+          const entry = monthlyStatsMap[m.key];
+          return {
+            shortName: m.shortName,
+            year: m.year,
+            tags: (entry?.highlights || []).map((h) => h.title),
+            stats: entry?.stats || {
+              celebracoes: 0,
+              visitantes: 0,
+              voluntarios: 0,
+              reconciliacoes: 0,
+              decisoes: 0,
+              batismos: 0,
+              participacoes: 0,
+            },
+          };
+        }),
+        revival: revivalNightData.count > 0 ? { count: revivalNightData.count, stats: revivalNightData.stats } : null,
+        igrupos: igroupCities && igroupCities.length > 0 ? { total: igroupTotal, cities: igroupCities } : null,
+        orgChart,
       });
     } catch (err) {
       console.error('Erro ao gerar PDF do Dashboard:', err);
+      alert('Não foi possível gerar o PDF. Tente novamente.');
     } finally {
       setIsExportingPdf(false);
     }
@@ -990,6 +1042,64 @@ export const DashboardView: React.FC = () => {
               ))}
             </div>
           </section>
+        )}
+
+        {/* ============ ORGANOGRAMA OUTSIDE (da aba Estrutura da Liderança) ============ */}
+        {orgChart && (
+          <>
+            <section className="border-t border-white/15 px-6 py-10 sm:px-12">
+              <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">Organograma Outside</h3>
+              <p className="text-xs text-white/85">Pastores e Conselho</p>
+
+              {orgChart.pastors.length > 0 && (
+                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {orgChart.pastors.map((p) => (
+                    <div key={p.name} className={`${cardCls} px-4 py-3.5 text-center`}>
+                      <p className="text-lg font-bold">{p.name}</p>
+                      {p.title && <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/90">{p.title}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {orgChart.council.length > 0 && (
+                <>
+                  <p className="mt-6 text-xs font-bold uppercase tracking-[0.25em]">Conselho</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                    {orgChart.council.map((name) => (
+                      <div key={name} className={`${cardCls} px-3 py-1.5 text-center text-xs font-bold`}>
+                        {name}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+
+            {orgChart.ministries.length > 0 && (
+              <section className="border-t border-white/15 px-6 py-10 sm:px-12">
+                <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">Organograma Outside</h3>
+                <p className="text-xs text-white/85">Lideranças</p>
+                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {orgChart.ministries.map((m) => (
+                    <div key={m.name} className={`${cardCls} flex flex-col`}>
+                      <p className="border-b-[1.5px] border-white/90 px-3 py-2 text-center text-xs font-bold uppercase tracking-wide">
+                        {m.name}
+                      </p>
+                      <div className="flex-1 space-y-0.5 px-3 py-2.5 text-xs font-semibold">
+                        {m.leaders.length > 0 ? (
+                          m.leaders.map((l) => <p key={l}>{l}</p>)
+                        ) : (
+                          <p className="italic font-normal text-white/70">Sem líderes cadastrados</p>
+                        )}
+                      </div>
+                      {m.heads && <p className="px-3 pb-2 text-center text-[10px] text-white/90">HEADS: {m.heads}</p>}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
         )}
       </div>
 
