@@ -192,7 +192,8 @@ function aggregateServicesWithContacts(
         reconciliacoes: acc.reconciliacoes + reconciliacoes,
         decisoes: acc.decisoes + decisoes,
         batismos: acc.batismos + batismos,
-        participacoes: acc.participacoes + b.members + visitantes,
+        // A contagem do culto (membros) já inclui os visitantes; só usa os visitantes se a contagem não foi lançada
+        participacoes: acc.participacoes + Math.max(b.members, visitantes),
       };
     },
     {
@@ -410,7 +411,7 @@ export const DashboardView: React.FC = () => {
   const monthlyGrowth = useMemo(() => {
     const currentTotal = monthAggregated.participacoes;
     const prevTotal = prevMonthServices.reduce(
-      (acc, s) => acc + (s.members_attendance || 0) + (s.total_visitors || 0),
+      (acc, s) => acc + Math.max(s.members_attendance || 0, s.total_visitors || 0),
       0
     );
 

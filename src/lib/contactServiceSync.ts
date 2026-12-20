@@ -99,7 +99,7 @@ export async function syncServiceMetricsFromContacts(
   );
 
   const members = Number(targetService.members_attendance) || 0;
-  const totalAttendance = members + counts.visitors;
+  const totalAttendance = Math.max(members, counts.visitors); // a contagem do culto já inclui os visitantes
 
   await client
     .from('services')

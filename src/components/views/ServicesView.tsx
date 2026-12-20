@@ -982,7 +982,8 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
 
   const chartData = useMemo(() => {
     const toPoint = (list: Service[]) => ({
-      present: list.reduce((acc, s) => acc + (s.members_attendance || 0) + (s.total_visitors || 0), 0),
+      // Pessoas presentes = contagem do culto (já inclui os visitantes)
+      present: list.reduce((acc, s) => acc + Math.max(s.members_attendance || 0, s.total_visitors || 0), 0),
       members: list.reduce((acc, s) => acc + (s.members_attendance || 0), 0),
       visitors: list.reduce((acc, s) => acc + (s.total_visitors || 0), 0),
       decisions: list.reduce((acc, s) => acc + (s.decisions_jesus || 0), 0),
@@ -1633,7 +1634,6 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
                     <LabelList dataKey="volunteers" position="top" style={{ fontSize: 10, fontWeight: 800, fill: '#B45309' }} />
                   )}
                 </Area>
-                <Line type="monotone" dataKey="members" name="Membros" stroke="#10B981" strokeWidth={2} dot={{ r: 2.5 }} />
                 <Line type="monotone" dataKey="visitors" name="Visitantes" stroke="#0EA5E9" strokeWidth={2} dot={{ r: 2.5 }} />
                 <Line type="monotone" dataKey="decisions" name="Aceitaram Jesus" stroke="#F43F5E" strokeWidth={2} dot={{ r: 2.5 }} />
                 <Line type="monotone" dataKey="reconciliations" name="Reconciliações" stroke="#A855F7" strokeWidth={2} dot={{ r: 2.5 }} />
@@ -1721,7 +1721,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
                   {/* Números Principais em Badges */}
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="rounded-xl bg-emerald-50 px-3 py-1.5 font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300" title="Membros Presentes">
-                      👥 {service.members_attendance || 0} membros
+                      👥 {service.members_attendance || 0} pessoas no culto
                     </span>
                     <span className="rounded-xl bg-blue-50 px-3 py-1.5 font-bold text-blue-700 dark:bg-blue-500/20 dark:text-blue-300" title="Visitantes">
                       👋 {service.total_visitors} visitantes

@@ -80,14 +80,13 @@ export const HomeView: React.FC = () => {
     if (past.length === 0) return null;
     const lastDate = past.reduce((max, s) => (s.service_date > max ? s.service_date : max), past[0].service_date);
     const sameDay = past.filter((s) => s.service_date === lastDate);
-    const members = sameDay.reduce((acc, s) => acc + (s.members_attendance || 0), 0);
+    // A contagem do culto já inclui os visitantes
+    const people = sameDay.reduce((acc, s) => acc + Math.max(s.members_attendance || 0, s.total_visitors || 0), 0);
     const visitors = sameDay.reduce((acc, s) => acc + (s.total_visitors || 0), 0);
-    const people = members + visitors;
     const d = new Date(lastDate + 'T00:00:00');
     const wd = d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
     const dm = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    // Pessoas presentes = membros + visitantes (mostra a conta para não confundir)
-    return `${wd} ${dm}: ${people.toLocaleString('pt-BR')} pessoas (${members} membros + ${visitors} ${visitors === 1 ? 'visitante' : 'visitantes'})`;
+    return `${wd} ${dm}: ${people.toLocaleString('pt-BR')} pessoas${visitors > 0 ? ` (${visitors} ${visitors === 1 ? 'visitante' : 'visitantes'})` : ''}`;
   }, [services, now]);
 
   const go = (key: HangoutPageKey) => {
