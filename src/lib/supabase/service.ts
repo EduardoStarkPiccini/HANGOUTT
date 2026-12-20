@@ -713,68 +713,27 @@ export async function fetchVolunteers(): Promise<Volunteer[]> {
 }
 
 export async function createVolunteer(
-  volunteer: Omit<Volunteer, 'id' | 'created_at' | 'ministries'> & { ministries?: string[] }, 
-  ministryIds?: string[]
-): Promise<Volunteer | null> {
-  const { normalizePersonName, parseMinistryList } = await import('@/lib/ministryUtils');
-  const cleanName = volunteer.full_name.trim();
-  const normalizedTarget = normalizePersonName(cleanName);
-
-  // Evitar cadastros duplicados da mesma pessoa
-  const { data: existingRows } = await supabase
-    .from('volunteers')
-    .select('id, full_name');
-
-  const duplicate = (existingRows || []).find(
-    (row: any) => normalizePersonName(row.full_name) === normalizedTarget
-  );
-  if (duplicate) {
-    throw new Error(
-      `Já existe um voluntário cadastrado com o nome "${duplicate.full_name}". Edite o cadastro existente para vincular mais ministérios.`
-    );
-  }
-
-  const chosenList = parseMinistryList([
+  volunteer: Omit<Volunteer, 'id' | 'created_at' | 'ministries'> & { ministries?: string[] },
+  _ministryIds?: string[]
+): Promise<{ merged: boolean; name: string }> {
+  // Cadastro feito no servidor: se a pessoa já existe (mesmo nome), só soma os ministérios — nunca duplica
+  const { parseMinistryList } = await import('@/lib/ministryUtils');
+  const ministries = parseMinistryList([
     ...(Array.isArray(volunteer.ministries) ? volunteer.ministries : []),
     ...(volunteer.ministry ? [volunteer.ministry] : []),
   ]);
-  const finalMinistries = chosenList.length > 0 ? chosenList : ['Hangout'];
-
-  const payload: Record<string, any> = {
-    full_name: cleanName,
-    phone: volunteer.phone?.trim() || null,
-    email: volunteer.email?.trim() || null,
-    team: null,
-    ministry: finalMinistries[0],
-    ministries: finalMinistries,
-    status: volunteer.status || 'active',
-    notes: volunteer.notes || null
-  };
-
-  const { data, error } = await supabase
-    .from('volunteers')
-    .insert([payload])
-    .select()
-    .single();
-
-  if (error) {
-    console.error('Erro ao cadastrar voluntário:', error);
-    throw error;
-  }
-
-  if (ministryIds && ministryIds.length > 0 && data) {
-    const records = ministryIds.map(mId => ({
-      volunteer_id: data.id,
-      ministry_id: mId
-    }));
-    await supabase.from('volunteer_ministries').insert(records);
-  }
-
-  return {
-    ...data,
-    ministry: finalMinistries[0],
-    ministries: finalMinistries,
-  } as Volunteer;
+  const res = await fetch('/api/public/volunteers', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      full_name: volunteer.full_name,
+      phone: volunteer.phone || '',
+      ministries: ministries.length > 0 ? ministries : ['Hangout'],
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Erro ao cadastrar voluntário.');
+  return { merged: Boolean(data.merged), name: data.name || volunteer.full_name.trim() };
 }
 
 export async function updateVolunteer(id: string, updates: Partial<Volunteer>): Promise<Volunteer | null> {

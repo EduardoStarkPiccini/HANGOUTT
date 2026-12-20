@@ -277,13 +277,18 @@ export const VolunteersView: React.FC = () => {
         });
         showFeedback(`Voluntário ${combinedFullName} atualizado com sucesso!`, 'success');
       } else {
-        await addVolunteer({
+        const result = await addVolunteer({
           full_name: combinedFullName,
           ministry: selectedMinistries[0],
           ministries: selectedMinistries,
           status: 'active'
         });
-        showFeedback(`Voluntário ${combinedFullName} cadastrado com sucesso!`, 'success');
+        showFeedback(
+          result?.merged
+            ? `${result.name} já estava cadastrado(a) — ministério(s) adicionado(s) ao mesmo cadastro.`
+            : `Voluntário ${combinedFullName} cadastrado com sucesso!`,
+          'success'
+        );
       }
 
       setIsModalOpen(false);

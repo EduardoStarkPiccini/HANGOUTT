@@ -69,7 +69,7 @@ interface HangoutContextType {
   deleteSchedule: (id: string) => Promise<void>;
   
   // Ações de Voluntários
-  addVolunteer: (volunteer: Omit<Volunteer, 'id' | 'created_at' | 'ministries'> & { ministries?: string[] }, ministryIds?: string[]) => Promise<void>;
+  addVolunteer: (volunteer: Omit<Volunteer, 'id' | 'created_at' | 'ministries'> & { ministries?: string[] }, ministryIds?: string[]) => Promise<{ merged: boolean; name: string }>;
   updateVolunteer: (id: string, updates: Partial<Volunteer>) => Promise<void>;
   deleteVolunteer: (id: string) => Promise<void>;
   
@@ -234,8 +234,9 @@ export function HangoutProvider({ children }: { children: React.ReactNode }) {
 
   // Handler: Cadastrar Voluntário
   const addVolunteer = async (volunteer: Omit<Volunteer, 'id' | 'created_at' | 'ministries'> & { ministries?: string[] }, ministryIds?: string[]) => {
-    await apiCreateVolunteer(volunteer, ministryIds);
+    const result = await apiCreateVolunteer(volunteer, ministryIds);
     await refreshData();
+    return result;
   };
 
   // Handler: Atualizar Voluntário

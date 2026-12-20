@@ -25,6 +25,11 @@ function ministriesOf(row: Row): string[] {
   return parseMinistryList([...(Array.isArray(row.ministries) ? row.ministries : []), ...(row.ministry ? [row.ministry] : [])]);
 }
 
+/** Nome para comparar: sem acento, sem maiúsculas e sem apelido entre parênteses ("Maria Luiza (Malu)" = "Maria Luiza") */
+function matchKey(name: string): string {
+  return normalizePersonName(String(name || '').replace(/\([^)]*\)/g, ' '));
+}
+
 function cleanPhone(value: unknown): string | null {
   const t = String(value ?? '').trim().slice(0, 30);
   return t || null;
@@ -57,8 +62,8 @@ export async function POST(req: NextRequest) {
 
     // Se a pessoa já existe, só soma o(s) ministério(s) ao cadastro dela
     const { data: rows } = await supabaseAdmin.from('volunteers').select('id, full_name, phone, ministry, ministries, status, created_at');
-    const target = normalizePersonName(fullName);
-    const existing = ((rows || []) as Row[]).find((r) => normalizePersonName(r.full_name) === target);
+    const target = matchKey(fullName);
+    const existing = ((rows || []) as Row[]).find((r) => matchKey(r.full_name) === target);
 
     if (existing) {
       const merged = parseMinistryList([...ministriesOf(existing), ...ministries]);
