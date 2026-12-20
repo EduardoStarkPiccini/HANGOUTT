@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { UserRole } from '@/types/hangout';
 import { OFFICIAL_MINISTRIES } from '@/lib/supabase/service';
+import { useLeadershipMinistries } from '@/lib/useLeadershipMinistries';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { 
   Lock, 
@@ -34,6 +35,7 @@ export const LoginView: React.FC = () => {
   const [role, setRole] = useState<UserRole>('lider_time');
   const [team, setTeam] = useState<string>('Time 1');
   const [selectedMinistries, setSelectedMinistries] = useState<string[]>([OFFICIAL_MINISTRIES[0].name]);
+  const ministryOptions = useLeadershipMinistries();
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -381,7 +383,7 @@ export const LoginView: React.FC = () => {
                     </span>
                   </label>
                   <div className="grid grid-cols-2 gap-2">
-                    {OFFICIAL_MINISTRIES.map((m) => {
+                    {ministryOptions.map((m) => {
                       const isSelected = selectedMinistries.includes(m.name);
                       return (
                         <button

@@ -245,6 +245,16 @@ function buildSeededTreeLeaders(ministryLeaders: MinistryLeaderRecord[]): Record
 
 export async function GET(req: NextRequest) {
   try {
+    // Lista pública só com os NOMES dos ministérios (oficiais + cadastrados na Estrutura da Liderança),
+    // usada no cadastro de Líder de Ministério antes do login
+    if (req.nextUrl.searchParams.get('scope') === 'ministries') {
+      const tree = await readTree();
+      const customMinistries = (tree.customMinistries || [])
+        .map((c: { name?: string; color?: string }) => ({ name: String(c.name || '').trim(), color: c.color || '#0EA5E9' }))
+        .filter((c: { name: string }) => c.name);
+      return NextResponse.json({ customMinistries });
+    }
+
     const caller = await getVerifiedCaller(req);
     if (!caller) {
       return NextResponse.json({ error: 'Não autorizado. Faça login novamente.' }, { status: 401 });

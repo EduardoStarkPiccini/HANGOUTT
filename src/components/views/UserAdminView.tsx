@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useHangout } from '@/context/HangoutContext';
 import { UserProfile, UserRole, UserStatus } from '@/types/hangout';
 import { OFFICIAL_MINISTRIES } from '@/lib/supabase/service';
+import { useLeadershipMinistries } from '@/lib/useLeadershipMinistries';
 import { authFetch } from '@/lib/supabase/authFetch';
 import { parseMinistryList, formatMinistryList } from '@/lib/ministryUtils';
 import { 
@@ -66,6 +67,7 @@ export const UserAdminView: React.FC = () => {
   const [userToChangeRole, setUserToChangeRole] = useState<UserProfile | null>(null);
   const [targetNewRole, setTargetNewRole] = useState<UserRole>('lider_time');
   const [targetNewTeam, setTargetNewTeam] = useState<string>('Time 1');
+  const ministryOptions = useLeadershipMinistries();
   const [targetNewMinistries, setTargetNewMinistries] = useState<string[]>([OFFICIAL_MINISTRIES[0].name]);
 
   // Modal de Cadastro de Novo Usuário (apenas Nome, Senha e Nível de Acesso)
@@ -915,7 +917,7 @@ export const UserAdminView: React.FC = () => {
       {/* ========================================================= */}
       {activeTab === 'ministries' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
-          {OFFICIAL_MINISTRIES.map((min) => {
+          {ministryOptions.map((min) => {
             const minVolunteers = profiles.filter((p) => {
               if (p.status === 'deleted') return false;
               const list = (p.ministry || '').split(',').map((s) => s.trim().toLowerCase());
@@ -1085,7 +1087,7 @@ export const UserAdminView: React.FC = () => {
             </p>
 
             <div className="grid grid-cols-2 gap-2">
-              {OFFICIAL_MINISTRIES.map((m) => {
+              {ministryOptions.map((m) => {
                 const isSelected = selectedUserMinistries.includes(m.name);
                 return (
                   <button
@@ -1255,7 +1257,7 @@ export const UserAdminView: React.FC = () => {
                     Ministérios *
                   </label>
                   <div className="grid grid-cols-2 gap-1.5">
-                    {OFFICIAL_MINISTRIES.map((m) => {
+                    {ministryOptions.map((m) => {
                       const selected = createMinistries.includes(m.name);
                       return (
                         <button
@@ -1377,7 +1379,7 @@ export const UserAdminView: React.FC = () => {
                     Ministérios Vinculados *
                   </label>
                   <div className="grid grid-cols-2 gap-1.5">
-                    {OFFICIAL_MINISTRIES.map((m) => {
+                    {ministryOptions.map((m) => {
                       const selected = targetNewMinistries.includes(m.name);
                       return (
                         <button
