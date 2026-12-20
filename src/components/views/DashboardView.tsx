@@ -636,27 +636,23 @@ export const DashboardView: React.FC = () => {
     }
   };
 
+  // Paleta do modelo "Hangout | Resultados" (azul Outside + branco)
+  const OTSD_BG = '#0268A0';
+  const cardCls = 'rounded-lg border-[1.5px] border-white/90';
+
+  const monthEntryFor = (key: string) =>
+    monthlyStatsMap[key] || {
+      stats: { celebracoes: 0, visitantes: 0, voluntarios: 0, reconciliacoes: 0, decisoes: 0, batismos: 0, participacoes: 0 },
+      highlights: [] as DashboardHighlight[],
+    };
+
   return (
-    <div className="space-y-6 pb-20 lg:pb-8 rounded-3xl bg-gradient-to-b from-sky-50/70 via-white to-sky-50/50 p-3 sm:p-5 border border-sky-100">
-      {/* Cabeçalho Branco e Azul Claro com Seletor de Período, Destaque e PDF */}
+    <div className="space-y-4 pb-20 lg:pb-8">
+      {/* Barra de controles (período, PDF e eventos do mês) */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <img
-            src="/hangout-logo.jpg"
-            alt="Hangout Nuvem"
-            className="hidden sm:block h-12 w-12 rounded-2xl object-cover border-2 border-sky-200 shadow-xs shrink-0"
-          />
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-xl font-black text-slate-900 sm:text-2xl">Dashboard Principal</h2>
-              <span className="rounded-full bg-sky-100 px-3 py-0.5 text-xs font-bold text-sky-800 border border-sky-200">
-                {currentPeriodLabel}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Acompanhamento em tempo real dos cultos por data, big numbers e destaques mensais
-            </p>
-          </div>
+        <div>
+          <h2 className="text-xl font-black text-slate-900 dark:text-white sm:text-2xl">Dashboard</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Resultados do Outside — {currentPeriodLabel}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -664,13 +660,9 @@ export const DashboardView: React.FC = () => {
             type="button"
             onClick={handleDownloadPdf}
             disabled={isExportingPdf}
-            className="flex items-center gap-1.5 rounded-2xl border border-sky-300 bg-white px-4 py-2 text-xs font-bold text-sky-700 shadow-xs hover:bg-sky-50 transition-all active:scale-95 disabled:opacity-60"
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-all active:scale-95 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           >
-            {isExportingPdf ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600" />
-            ) : (
-              <FileDown className="h-3.5 w-3.5 text-sky-600" />
-            )}
+            {isExportingPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
             <span>{isExportingPdf ? 'Gerando PDF...' : 'Baixar PDF'}</span>
           </button>
 
@@ -678,20 +670,20 @@ export const DashboardView: React.FC = () => {
             <button
               type="button"
               onClick={() => openCreateHighlightModal(selectedMonth)}
-              className="flex items-center gap-1.5 rounded-2xl bg-sky-500 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-sky-500/25 hover:bg-sky-600 transition-all active:scale-95"
+              className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-all active:scale-95 hover:opacity-90"
+              style={{ backgroundColor: OTSD_BG }}
             >
-              <HangoutCloudIcon className="h-4 w-4 text-white" />
+              <Plus className="h-3.5 w-3.5" />
               <span>Evento do Mês</span>
             </button>
           )}
 
-          {/* Seletor de Período (Anual 2026/2027 e Mensal) */}
-          <div className="flex items-center gap-2 bg-white rounded-2xl border border-sky-200 p-1.5 shadow-xs">
-            <Calendar className="h-4 w-4 text-sky-600 ml-2" />
+          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900">
+            <Calendar className="h-4 w-4 text-slate-500" />
             <select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="rounded-xl border-none bg-transparent py-1.5 pr-8 pl-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+              className="rounded-lg border-none bg-transparent py-1 pr-7 pl-1 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer dark:text-slate-100"
             >
               <optgroup label="Dados Anuais">
                 {ANNUAL_OPTIONS.map((a) => (
@@ -719,547 +711,225 @@ export const DashboardView: React.FC = () => {
         </div>
       </div>
 
-      {/* 4 Indicadores Principais do Mês Selecionado (Branco e Azul Claro) */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-3xl border border-sky-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-sky-700">Novas Pessoas</span>
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-50 text-sky-600 border border-sky-100">
-              <Users className="h-5 w-5" />
+      {/* Apresentação no estilo do modelo */}
+      <div className="overflow-hidden rounded-3xl text-white shadow-sm" style={{ backgroundColor: OTSD_BG }}>
+        {/* ============ CAPA ============ */}
+        <section className="relative px-6 py-12 sm:px-12 sm:py-16">
+          <HangoutCloudIcon className="absolute left-1/2 top-5 h-7 w-7 -translate-x-1/2 text-white" />
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
+            <h2 className="text-center text-5xl font-bold tracking-tight sm:text-6xl lg:text-7xl">Month otsd</h2>
+            <div className="space-y-5">
+              <p className="text-base leading-snug sm:text-xl">
+                Uma plataforma de <strong>métricas</strong> criada pelo Hangout para o <strong>Outside</strong>, com o
+                propósito de levantar uma geração profética, organizada e intencional, preparada para influenciar as{' '}
+                <strong>sete esferas</strong> da sociedade e expandir o Reino de Deus com unidade, excelência e estratégia.
+              </p>
+              <div className="flex items-center gap-4">
+                <p className={`${cardCls} max-w-xs px-3 py-2.5 text-[11px] leading-relaxed text-white/95`}>
+                  O Outside é mais do que um movimento jovem, é um estilo de vida que se recusa a viver no raso.
+                  Escolhemos pensar e agir fora do padrão do mundo, com ousadia, fé e propósito, seguindo a nuvem —
+                  atentos à presença e à direção de Deus, dispostos a ir para onde Ele nos conduzir.
+                </p>
+                <svg width="80" height="56" viewBox="0 0 80 56" fill="none" className="hidden shrink-0 sm:block" aria-hidden="true">
+                  <path d="M70 4C76 28 56 44 8 42" stroke="white" strokeWidth="1.8" strokeLinecap="round" />
+                  <path d="M17 34L7 42L17 50" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
             </div>
           </div>
-          <p className="mt-3 text-3xl font-black text-slate-900 tracking-tight">{totalNewPeople}</p>
-          <p className="mt-1 text-[11px] font-semibold text-slate-500">
-            Visitantes acolhidos em {currentPeriodLabel}
-          </p>
-        </div>
+        </section>
 
-        <div className="rounded-3xl border border-sky-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-sky-700">Batismos</span>
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-600 border border-cyan-100">
-              <Droplets className="h-5 w-5" />
+        {/* ============ BIG NUMBERS ============ */}
+        <section className="relative border-t border-white/15 px-6 py-10 sm:px-12">
+          <HangoutCloudIcon className="absolute right-6 top-6 h-6 w-6 text-white sm:right-12" />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">Big numbers ({bigNumbersData.scopeLabel})</h3>
+              <p className="text-xs text-white/85">Consolidado oficial de vidas, participações, voluntariado e celebrações</p>
             </div>
-          </div>
-          <p className="mt-3 text-3xl font-black text-slate-900 tracking-tight">{totalBaptisms}</p>
-          <p className="mt-1 text-[11px] font-semibold text-slate-500">
-            Decisões por batismo no período
-          </p>
-        </div>
-
-        <div className="rounded-3xl border border-sky-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-sky-700">Aceitaram Jesus</span>
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-100 text-sky-600 border border-sky-200">
-              <HangoutCloudIcon className="h-5 w-5" />
-            </div>
-          </div>
-          <p className="mt-3 text-3xl font-black text-slate-900 tracking-tight">{totalDecisionsJesus}</p>
-          <p className="mt-1 text-[11px] font-semibold text-slate-500">
-            Jovens que tiveram um encontro com Jesus
-          </p>
-        </div>
-
-        <div className="rounded-3xl border border-sky-200/80 bg-white p-5 shadow-xs transition-all hover:shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-sky-700">Crescimento Mensal</span>
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-50 text-sky-600 border border-sky-100">
-              <TrendingUp className="h-5 w-5" />
-            </div>
-          </div>
-          <p className="mt-3 text-3xl font-black tracking-tight text-sky-700">
-            {monthlyGrowth.value}
-          </p>
-          <p className="mt-1 text-[11px] font-semibold text-slate-500">
-            Evolução em relação ao mês anterior
-          </p>
-        </div>
-      </div>
-
-      {/* Gráfico do Período */}
-      <div className="rounded-3xl border border-sky-200/80 bg-white p-6 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-sky-100 gap-2">
-          <div>
-            <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-sky-600" />
-              <span>Evolução dos Indicadores — {currentPeriodLabel}</span>
-            </h3>
-            <p className="text-xs text-slate-500">
-              Demonstrativo de visitantes, membros, aceitaram Jesus, batismos e reconciliações em cada culto do mês
-            </p>
-          </div>
-          <span className="text-xs font-bold text-sky-800 bg-sky-50 px-3 py-1 rounded-full border border-sky-200">
-            Total de cultos no mês: {monthServices.length}
-          </span>
-        </div>
-
-        <div className="h-72 w-full pt-4">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 20, right: 20, left: -10, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E0F2FE" />
-              <XAxis dataKey="label" stroke="#64748B" fontSize={11} tickLine={false} />
-              <YAxis stroke="#64748B" fontSize={11} tickLine={false} axisLine={false} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: '1rem',
-                  border: '1px solid #BAE6FD',
-                  color: '#0F172A',
-                  fontSize: '12px',
-                  boxShadow: '0 10px 25px rgba(14, 165, 233, 0.12)',
-                }}
-                cursor={{ fill: 'rgba(224, 242, 254, 0.45)' }}
-              />
-              <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }} />
-              <Bar dataKey="visitantes" name="Novas Pessoas (Visitantes)" fill="#0284C7" radius={[6, 6, 0, 0]} maxBarSize={36} />
-              <Bar dataKey="membros" name="Membros Presentes" fill="#38BDF8" radius={[6, 6, 0, 0]} maxBarSize={36} />
-              <Bar dataKey="decisoes" name="Aceitaram Jesus" fill="#0EA5E9" radius={[6, 6, 0, 0]} maxBarSize={36} />
-              <Bar dataKey="batismos" name="Batismos" fill="#06B6D4" radius={[6, 6, 0, 0]} maxBarSize={36} />
-              <Bar dataKey="reconciliacoes" name="Reconciliações" fill="#7DD3FC" radius={[6, 6, 0, 0]} maxBarSize={36} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* MODELO DEMONSTRATIVO 1: BIG NUMBERS (BRANCO & AZUL CLARO - DADOS REAIS) */}
-      {/* ========================================================================= */}
-      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-sky-100/90 via-white to-sky-50 p-6 sm:p-8 text-slate-900 shadow-sm border-2 border-sky-200">
-        <div className="flex flex-col items-center justify-between gap-4 sm:flex-row pb-6 border-b border-sky-200/80">
-          <div className="text-center sm:text-left">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[10px] font-black uppercase tracking-widest text-sky-700 border border-sky-200 shadow-2xs">
-              <HangoutCloudIcon className="h-3.5 w-3.5 text-sky-500" />
-              Demonstrativo Oficial Hangout
-            </span>
-            <h3 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-sky-900">
-              Big numbers <span className="text-sky-600 font-bold text-lg sm:text-2xl">({bigNumbersData.scopeLabel})</span>
-            </h3>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-white/90 border border-sky-200 p-1.5 shadow-2xs">
-            {(
-              [
-                { key: 'all', label: 'Acumulado Total' },
-                { key: '2026', label: '2026' },
-                { key: '2027', label: '2027' },
-                { key: 'month', label: 'Mês Atual' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setBigNumbersScope(opt.key)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                  bigNumbersScope === opt.key
-                    ? 'bg-sky-500 text-white shadow-xs'
-                    : 'text-sky-800 hover:bg-sky-50'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Grade estilo Big Numbers (7 cards brancos com borda azul claro) */}
-        <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="lg:col-span-2 rounded-2xl border-2 border-sky-300 bg-white px-5 py-5 text-center flex flex-col justify-center shadow-xs">
-            <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-              Recebemos{' '}
-              <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                {bigNumbersData.stats.participacoes.toLocaleString('pt-BR')}
-              </strong>{' '}
-              <strong className="text-slate-900">participações</strong> nos cultos.
-            </p>
-          </div>
-
-          <div className="lg:col-span-2 rounded-2xl border-2 border-sky-300 bg-white px-5 py-5 text-center flex flex-col justify-center shadow-xs">
-            <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-              <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                {bigNumbersData.stats.visitantes.toLocaleString('pt-BR')}
-              </strong>{' '}
-              <strong className="text-slate-900">visitantes</strong> passaram pelo Hangout.
-            </p>
-          </div>
-
-          <div className="lg:col-span-2 rounded-2xl border-2 border-sky-300 bg-white px-5 py-5 text-center flex flex-col justify-center shadow-xs">
-            <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-              Hoje, somos{' '}
-              <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                {volunteers.length.toLocaleString('pt-BR')}
-              </strong>{' '}
-              <strong className="text-slate-900">voluntários</strong> cadastrados.
-            </p>
-          </div>
-
-          <div className="lg:col-span-3 rounded-2xl border-2 border-sky-400 bg-white px-5 py-5 text-center flex flex-col justify-center shadow-xs">
-            <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-              <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                {bigNumbersData.stats.decisoes.toLocaleString('pt-BR')}
-              </strong>{' '}
-              jovens tiveram um <strong className="text-slate-900">encontro com Jesus</strong>.
-            </p>
-            <span className="mt-1 text-[11px] font-bold text-sky-600">
-              Jovens que aceitaram Jesus no período
-            </span>
-          </div>
-
-          <div className="lg:col-span-3 rounded-2xl border-2 border-sky-300 bg-white px-5 py-5 text-center flex flex-col justify-center shadow-xs">
-            <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-              Celebramos o <strong className="text-slate-900">retorno de{' '}
-              <span className="text-xl sm:text-2xl font-black text-sky-700">
-                {bigNumbersData.stats.reconciliacoes.toLocaleString('pt-BR')}
-              </span>
-              </strong>{' '}
-              filhos.
-            </p>
-          </div>
-
-          <div className="lg:col-span-3 rounded-2xl border-2 border-sky-300 bg-white px-5 py-5 text-center flex flex-col justify-center shadow-xs">
-            <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-              <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                {bigNumbersData.stats.batismos.toLocaleString('pt-BR')}
-              </strong>{' '}
-              jovens foram <strong className="text-slate-900">batizados</strong>, confirmando publicamente sua fé.
-            </p>
-          </div>
-
-          <div className="lg:col-span-3 rounded-2xl border-2 border-sky-300 bg-white px-5 py-5 text-center flex flex-col justify-center shadow-xs">
-            <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-              Tivemos{' '}
-              <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                {bigNumbersData.stats.celebracoes.toLocaleString('pt-BR')}
-              </strong>{' '}
-              {bigNumbersData.stats.celebracoes === 1 ? 'celebração' : 'celebrações'} e{' '}
-              <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                {bigNumbersData.eventsCount}
-              </strong>{' '}
-              {bigNumbersData.eventsCount === 1 ? 'evento especial' : 'eventos especiais'}.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* MODELO DEMONSTRATIVO 2: MONTHS (BRANCO & AZUL CLARO + SETAS + NUVEM)      */}
-      {/* ========================================================================= */}
-      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-white via-sky-50/90 to-sky-100/80 p-6 sm:p-8 text-slate-900 shadow-sm border-2 border-sky-200">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-6 border-b border-sky-200/80">
-          <div>
-            <div className="flex items-center gap-2">
-              <HangoutCloudIcon className="h-5 w-5 text-sky-500" />
-              <h3 className="text-2xl sm:text-3xl font-black tracking-tight lowercase text-sky-900">months</h3>
-            </div>
-            <p className="text-xs text-slate-600 mt-0.5">
-              Consolidação automática por mês pela data do culto — meses com conferências ou eventos recebem destaque visual
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-500 px-3.5 py-1.5 text-xs font-black text-white shadow-xs">
-              <Calendar className="h-3.5 w-3.5" />
-              <span>Ano {activePeriodYear}</span>
-            </span>
-
-            {canManageHighlights && (
-              <button
-                type="button"
-                onClick={() => openCreateHighlightModal(selectedMonth)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-white px-3 py-2 text-xs font-bold text-sky-700 hover:bg-sky-500 hover:text-white transition-all shadow-2xs"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Evento / Conferência</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-7 grid grid-cols-1 gap-x-6 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
-          {visibleMonths.map((m) => {
-            const entry = monthlyStatsMap[m.key] || {
-              stats: {
-                celebracoes: 0,
-                visitantes: 0,
-                voluntarios: 0,
-                reconciliacoes: 0,
-                decisoes: 0,
-                batismos: 0,
-                participacoes: 0,
-              },
-              highlights: [],
-            };
-            const { stats, highlights: mHighlights } = entry;
-            const hasHighlight = mHighlights.length > 0;
-            const isSelectedCard = selectedMonth === m.key;
-
-            return (
-              <div key={m.key} className="flex flex-col">
-                {/* Cabeçalho do mês (estilo Slide 3 em azul claro) */}
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMonth(m.key)}
-                    className="flex items-baseline gap-2 text-left group"
-                    title={`Filtrar gráfico superior para ${m.label}`}
-                  >
-                    <span className="text-xl sm:text-2xl font-black tracking-tight lowercase text-sky-800 group-hover:underline">
-                      {m.shortName}
-                    </span>
-                    <span className="text-[11px] font-bold text-sky-600">{m.year}</span>
-                    {isSelectedCard && (
-                      <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-black uppercase text-white">
-                        Selecionado
-                      </span>
-                    )}
-                  </button>
-
-                  {canManageHighlights && (
-                    <button
-                      type="button"
-                      onClick={() => openCreateHighlightModal(m.key)}
-                      className="rounded-lg border border-sky-300 bg-white px-2 py-1 text-[10px] font-bold text-sky-700 hover:bg-sky-500 hover:text-white transition-colors"
-                      title={`Adicionar conferência ou destaque em ${m.label}`}
-                    >
-                      + Destaque
-                    </button>
-                  )}
-                </div>
-
-                {/* Caixa branca emoldurada com azul claro dos 7 indicadores do mês */}
-                <div
-                  className={`rounded-2xl border-2 px-4 py-3.5 transition-all bg-white shadow-xs ${
-                    hasHighlight
-                      ? 'border-sky-500 ring-2 ring-sky-300/60 shadow-sky-200/50'
-                      : 'border-sky-200'
+            <div className="flex flex-wrap gap-1.5 sm:mr-10">
+              {(
+                [
+                  { key: 'all', label: 'Acumulado' },
+                  { key: '2026', label: '2026' },
+                  { key: '2027', label: '2027' },
+                  { key: 'month', label: 'Período selecionado' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setBigNumbersScope(opt.key)}
+                  className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    bigNumbersScope === opt.key ? 'border-white bg-white text-[#0268A0]' : 'border-white/60 text-white hover:bg-white/10'
                   }`}
                 >
-                  <div className="space-y-1 text-xs sm:text-[13px]">
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600 font-medium">Celebrações:</span>
-                      <span className="font-black tabular-nums text-slate-900">{stats.celebracoes}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600 font-medium">Visitantes:</span>
-                      <span className="font-black tabular-nums text-slate-900">{stats.visitantes}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600 font-medium">Voluntários:</span>
-                      <span className="font-black tabular-nums text-slate-900">{stats.voluntarios}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600 font-medium">Reconciliações:</span>
-                      <span className="font-black tabular-nums text-slate-900">{stats.reconciliacoes}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600 font-medium">Aceitaram Jesus:</span>
-                      <span className="font-black tabular-nums text-slate-900">{stats.decisoes}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600 font-medium">Batismos:</span>
-                      <span className="font-black tabular-nums text-slate-900">{stats.batismos}</span>
-                    </div>
-                    <div className="mt-1.5 flex items-center justify-between border-t border-sky-100 pt-1.5 font-bold">
-                      <span className="text-sky-900">Participações nos cultos:</span>
-                      <span className="text-sm font-black tabular-nums text-sky-700">
-                        {stats.participacoes.toLocaleString('pt-BR')}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Callouts com setinha curva + nuvem Hangout apontando o evento do mês */}
-                {hasHighlight && (
-                  <div className="mt-2.5 space-y-1.5 pl-2">
-                    {mHighlights.map((h) => (
-                      <div key={h.id} className="flex items-start justify-between gap-2 group">
-                        <div className="flex items-start gap-2">
-                          <svg
-                            width="28"
-                            height="24"
-                            viewBox="0 0 28 24"
-                            fill="none"
-                            className="shrink-0 text-sky-500 -mt-1"
-                            aria-hidden="true"
-                          >
-                            <path
-                              d="M4 2C4 13 10 18 24 18"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                            />
-                            <path
-                              d="M19 13L25 18L19 22"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                          <div>
-                            <span className="inline-flex items-center gap-1.5 text-xs font-black text-sky-800">
-                              <HangoutCloudIcon className="h-3.5 w-3.5 text-sky-500 shrink-0" />
-                              <span>{h.title}</span>
-                            </span>
-                            {h.description && (
-                              <p className="text-[11px] text-slate-600 leading-snug">{h.description}</p>
-                            )}
-                          </div>
-                        </div>
-
-                        {canManageHighlights && (
-                          <div className="flex items-center gap-1 shrink-0 opacity-85 hover:opacity-100">
-                            <button
-                              type="button"
-                              onClick={() => openEditHighlightModal(h)}
-                              className="rounded p-1 text-sky-700 hover:bg-sky-100"
-                              title="Editar destaque"
-                            >
-                              <Edit3 className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteHighlight(h.id)}
-                              className="rounded p-1 text-sky-700 hover:bg-sky-100"
-                              title="Remover destaque"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* REVIVAL NIGHT — 1º CULTO DE CADA MÊS (CÁLCULO AUTOMÁTICO)                 */}
-      {/* ========================================================================= */}
-      <section className="space-y-4">
-        <div>
-          <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-            <HangoutCloudIcon className="h-5 w-5 text-sky-500" />
-            <span>Revival Night</span>
-          </h3>
-          <p className="text-xs text-slate-500">
-            Calculado automaticamente: o primeiro culto de cada mês é a Revival Night. Totais do ano {activePeriodYear}.
-          </p>
-        </div>
-
-        {revivalNightData.count === 0 ? (
-          <div className="rounded-3xl bg-gradient-to-br from-sky-50 via-white to-sky-100/80 p-8 text-center text-slate-800 shadow-xs border-2 border-sky-200">
-            <HangoutCloudIcon className="mx-auto h-12 w-12 text-sky-500" />
-            <h4 className="mt-3 text-xl font-black text-sky-900">Nenhuma Revival Night em {activePeriodYear} ainda</h4>
-            <p className="mx-auto mt-1.5 max-w-xl text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Assim que o primeiro culto de um mês for lançado em Dados de Cultos, ele entra aqui automaticamente.
-            </p>
-          </div>
-        ) : (
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-100/90 via-white to-sky-50 p-6 sm:p-10 text-slate-900 shadow-sm border-2 border-sky-300">
-            <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-sky-200 px-3 py-1 text-[11px] font-bold text-sky-800 shadow-2xs">
-                <HangoutCloudIcon className="h-3.5 w-3.5 text-sky-500" />
-                <span>Ano {activePeriodYear} • 1º culto de cada mês</span>
-              </span>
+                  {opt.label}
+                </button>
+              ))}
             </div>
+          </div>
 
-            <div className="text-center">
-              <h4 className="text-2xl sm:text-4xl font-black tracking-tight text-sky-900">Revival Night</h4>
-              <p className="mt-1 text-xs sm:text-sm text-slate-600">
-                <strong className="text-sky-700">{revivalNightData.count}</strong>{' '}
-                {revivalNightData.count === 1 ? 'Revival Night realizada' : 'Revival Nights realizadas'} em {activePeriodYear}
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {[
+              { value: bigNumbersData.stats.participacoes.toLocaleString('pt-BR'), label: 'participações nos cultos recebidas' },
+              { value: bigNumbersData.stats.visitantes.toLocaleString('pt-BR'), label: 'visitantes passaram pelo Hangout' },
+              { value: volunteers.length.toLocaleString('pt-BR'), label: 'voluntários cadastrados hoje' },
+            ].map((c) => (
+              <div key={c.label} className={`${cardCls} px-4 py-5 text-center`}>
+                <p className="text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">{c.value}</p>
+                <p className="mt-1.5 text-xs font-semibold">{c.label}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[
+              { value: bigNumbersData.stats.decisoes.toLocaleString('pt-BR'), label: 'jovens tiveram um encontro com Jesus (Aceitaram Jesus)' },
+              { value: bigNumbersData.stats.reconciliacoes.toLocaleString('pt-BR'), label: 'filhos celebrados no retorno (Reconciliações)' },
+              { value: bigNumbersData.stats.batismos.toLocaleString('pt-BR'), label: 'jovens foram batizados, confirmando sua fé' },
+            ].map((c) => (
+              <div key={c.label} className={`${cardCls} flex flex-col items-center justify-center px-3 py-5 text-center`}>
+                <p className="text-4xl font-bold tracking-tight tabular-nums">{c.value}</p>
+                <p className="mt-1.5 text-[11px] font-semibold leading-snug">{c.label}</p>
+              </div>
+            ))}
+            <div className={`${cardCls} flex flex-col items-center justify-center px-3 py-5 text-center`}>
+              <p className="flex items-center gap-2 text-4xl font-bold tracking-tight tabular-nums">
+                <span>{bigNumbersData.stats.celebracoes}</span>
+                <span className="h-9 w-[3px] rounded bg-white" />
+                <span>{bigNumbersData.eventsCount}</span>
+              </p>
+              <p className="mt-1.5 text-[11px] font-semibold leading-snug">
+                {bigNumbersData.stats.celebracoes === 1 ? 'celebração' : 'celebrações'} e {bigNumbersData.eventsCount}{' '}
+                {bigNumbersData.eventsCount === 1 ? 'evento especial destacado' : 'eventos especiais destacados'}
               </p>
             </div>
+          </div>
+        </section>
 
-            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-12 items-start">
-              <div className="md:col-span-4 rounded-2xl border-2 border-sky-400 bg-white px-5 py-4 text-center shadow-xs">
-                <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-                  <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                    {revivalNightData.stats.participacoes.toLocaleString('pt-BR')}
-                  </strong>{' '}
-                  participações nas <br />
-                  <strong className="text-slate-900">Revival Nights</strong>.
+        {/* ============ MONTHS ============ */}
+        <section className="border-t border-white/15 px-6 py-10 sm:px-12">
+          <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">months</h3>
+          <p className="text-xs text-white/85">Consolidação mensal por data de culto — Ano {activePeriodYear} (Jan–Dez)</p>
+
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleMonths.map((m) => {
+              const { stats, highlights: mHighlights } = monthEntryFor(m.key);
+              const isSelected = selectedMonth === m.key;
+              return (
+                <div
+                  key={m.key}
+                  className={`${cardCls} group flex flex-col px-3.5 py-3 ${isSelected ? 'ring-2 ring-white/70' : ''}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMonth(m.key)}
+                      className="flex items-baseline gap-1.5 text-left hover:underline"
+                      title={`Selecionar ${m.label}`}
+                    >
+                      <span className="text-lg font-bold lowercase">{m.shortName}</span>
+                      <span className="text-[10px] font-semibold text-white/85">{m.year}</span>
+                    </button>
+
+                    <div className="flex flex-wrap items-center justify-end gap-1">
+                      {mHighlights.map((h) => (
+                        <button
+                          key={h.id}
+                          type="button"
+                          onClick={() => canManageHighlights && openEditHighlightModal(h)}
+                          className={`rounded-md border border-white/90 px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                            canManageHighlights ? 'hover:bg-white/15 cursor-pointer' : 'cursor-default'
+                          }`}
+                          title={h.description ? `${h.title} — ${h.description}` : h.title}
+                        >
+                          {h.title}
+                        </button>
+                      ))}
+                      {canManageHighlights && (
+                        <button
+                          type="button"
+                          onClick={() => openCreateHighlightModal(m.key)}
+                          className="rounded-md border border-white/50 p-0.5 text-white/80 opacity-0 transition-opacity hover:bg-white/15 group-hover:opacity-100 focus:opacity-100"
+                          title={`Adicionar evento em ${m.label}`}
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-1 space-y-0 text-[11px] leading-[1.35] text-white/95">
+                    <p>Celebrações:{stats.celebracoes}</p>
+                    <p>Visitantes:{stats.visitantes}</p>
+                    <p>Voluntários:{stats.voluntarios}</p>
+                    <p>Reconciliações:{stats.reconciliacoes}</p>
+                    <p>Aceitaram Jesus:{stats.decisoes}</p>
+                    <p>Batismos:{stats.batismos}</p>
+                  </div>
+
+                  <div className="mt-2 flex items-center justify-between text-[11px] font-bold">
+                    <span>Participações nos cultos:</span>
+                    <span className="tabular-nums">{stats.participacoes.toLocaleString('pt-BR')}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ============ REVIVAL NIGHT (1º culto de cada mês, automático) ============ */}
+        <section className="border-t border-white/15 px-6 py-10 sm:px-12">
+          <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">Revival Night</h3>
+          <p className="text-xs text-white/85">
+            Primeiro culto de cada mês — calculado automaticamente • Ano {activePeriodYear}
+          </p>
+
+          {revivalNightData.count === 0 ? (
+            <div className={`${cardCls} mt-5 px-6 py-10 text-center`}>
+              <p className="text-lg font-bold">Nenhuma Revival Night em {activePeriodYear} ainda</p>
+              <p className="mt-1 text-xs text-white/85">
+                Assim que o primeiro culto de um mês for lançado em Dados de Cultos, ele entra aqui automaticamente.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
+              <div className={`${cardCls} col-span-2 flex flex-col items-center justify-center px-4 py-10 text-center lg:col-span-1 lg:row-span-2`}>
+                <p className="text-5xl font-bold tracking-tight tabular-nums sm:text-6xl">
+                  {revivalNightData.stats.participacoes.toLocaleString('pt-BR')}
+                </p>
+                <p className="mt-2 text-sm font-semibold">participações com avivalistas</p>
+              </div>
+              <div className={`${cardCls} flex flex-col items-center justify-center px-3 py-6 text-center`}>
+                <p className="text-4xl font-bold tabular-nums sm:text-5xl">{revivalNightData.stats.reconciliacoes}</p>
+                <p className="mt-1.5 text-xs font-semibold">reencontros</p>
+              </div>
+              <div className={`${cardCls} flex flex-col items-center justify-center px-3 py-6 text-center`}>
+                <p className="text-4xl font-bold tabular-nums sm:text-5xl">{revivalNightData.count}</p>
+                <p className="mt-1.5 text-xs font-semibold">
+                  {revivalNightData.count === 1 ? 'noite de avivamento' : 'noites de avivamento'}
                 </p>
               </div>
-
-              <div className="md:col-span-4 space-y-3">
-                <div className="rounded-2xl border-2 border-sky-400 bg-white px-5 py-4 text-center shadow-xs">
-                  <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-                    <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                      {revivalNightData.stats.reconciliacoes.toLocaleString('pt-BR')}
-                    </strong>{' '}
-                    {revivalNightData.stats.reconciliacoes === 1 ? 'reconciliação' : 'reconciliações'} com o amor de{' '}
-                    <strong className="text-slate-900">Deus</strong>.
-                  </p>
-                </div>
-                <div className="rounded-2xl border-2 border-sky-400 bg-white px-5 py-4 text-center shadow-xs">
-                  <p className="text-sm sm:text-base font-medium leading-snug text-slate-700">
-                    Tivemos{' '}
-                    <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                      {revivalNightData.stats.decisoes.toLocaleString('pt-BR')}
-                    </strong>{' '}
-                    {revivalNightData.stats.decisoes === 1 ? 'decisão' : 'decisões'} por Jesus e{' '}
-                    <strong className="text-xl sm:text-2xl font-black text-sky-700">
-                      {revivalNightData.stats.batismos.toLocaleString('pt-BR')}
-                    </strong>{' '}
-                    {revivalNightData.stats.batismos === 1 ? 'batismo' : 'batismos'} nas águas.
-                  </p>
-                </div>
+              <div className={`${cardCls} flex flex-col items-center justify-center px-3 py-6 text-center`}>
+                <p className="flex items-center gap-2 text-4xl font-bold tabular-nums sm:text-5xl">
+                  <span>{revivalNightData.stats.decisoes}</span>
+                  <span className="h-10 w-[3px] rounded bg-white" />
+                  <span>{revivalNightData.stats.batismos}</span>
+                </p>
+                <p className="mt-1.5 text-xs font-semibold leading-snug">
+                  {revivalNightData.stats.decisoes} {revivalNightData.stats.decisoes === 1 ? 'decisão' : 'decisões'} por Jesus e{' '}
+                  {revivalNightData.stats.batismos} {revivalNightData.stats.batismos === 1 ? 'batismo' : 'batismos'} em águas
+                </p>
               </div>
-
-              <div className="md:col-span-4 space-y-3">
-                <div className="rounded-2xl border-2 border-sky-400 bg-white px-5 py-3.5 text-center shadow-xs">
-                  <p className="text-sm sm:text-base font-bold text-slate-800">
-                    <span className="text-xl font-black text-sky-700">{revivalNightData.count}</span>{' '}
-                    {revivalNightData.count === 1 ? 'Revival Night' : 'Revival Nights'}
-                  </p>
-                </div>
-                <div className="rounded-2xl border-2 border-sky-400 bg-white px-5 py-3.5 text-center shadow-xs">
-                  <p className="text-sm sm:text-base font-bold text-slate-800">
-                    <span className="text-xl font-black text-sky-700">{revivalNightData.stats.visitantes}</span> visitantes
-                  </p>
-                </div>
+              <div className={`${cardCls} flex flex-col items-center justify-center px-3 py-6 text-center`}>
+                <p className="text-4xl font-bold tabular-nums sm:text-5xl">{revivalNightData.stats.visitantes}</p>
+                <p className="mt-1.5 text-xs font-semibold">visitantes</p>
               </div>
             </div>
-
-            {/* Uma linha por Revival Night do ano */}
-            <div className="mt-6 overflow-x-auto rounded-2xl border border-sky-200 bg-white">
-              <table className="w-full text-xs">
-                <thead className="bg-sky-50 text-sky-900">
-                  <tr>
-                    <th className="px-3 py-2 text-left font-black">Mês</th>
-                    <th className="px-3 py-2 text-left font-black">Data</th>
-                    <th className="px-3 py-2 text-right font-black">Participações</th>
-                    <th className="px-3 py-2 text-right font-black">Visitantes</th>
-                    <th className="px-3 py-2 text-right font-black">Reconciliações</th>
-                    <th className="px-3 py-2 text-right font-black">Aceitaram Jesus</th>
-                    <th className="px-3 py-2 text-right font-black">Batismos</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {revivalNightData.nights.map((n) => (
-                    <tr key={n.monthKey} className="border-t border-sky-100">
-                      <td className="px-3 py-2 font-bold text-slate-800">{n.monthAbbrev}</td>
-                      <td className="px-3 py-2 text-slate-600">{n.dateLabel}</td>
-                      <td className="px-3 py-2 text-right tabular-nums font-bold text-sky-700">
-                        {n.stats.participacoes.toLocaleString('pt-BR')}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">{n.stats.visitantes}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{n.stats.reconciliacoes}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{n.stats.decisoes}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{n.stats.batismos}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      </div>
 
       {/* ========================================================================= */}
       {/* MODAL: ADICIONAR / EDITAR DESTAQUE (CONFERÊNCIA / CULTO ESPECIAL)         */}
