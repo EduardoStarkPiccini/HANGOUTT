@@ -21,7 +21,9 @@ import {
   Loader2,
   ShieldCheck,
   Crown,
-  UserPlus
+  UserPlus,
+  Check,
+  Link2
 } from 'lucide-react';
 
 export const VolunteersView: React.FC = () => {
@@ -80,6 +82,8 @@ export const VolunteersView: React.FC = () => {
       }));
     return [...official, ...extras];
   }, [ministries, extraMinistries]);
+
+  const [linkCopied, setLinkCopied] = useState(false);
 
   // Modal "Novo Ministério"
   const [isMinistryModalOpen, setIsMinistryModalOpen] = useState(false);
@@ -480,6 +484,26 @@ export const VolunteersView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isBaseLeader && (
+            <button
+              type="button"
+              onClick={async () => {
+                const url = `${window.location.origin}/voluntarios-lideres`;
+                try {
+                  await navigator.clipboard.writeText(url);
+                  setLinkCopied(true);
+                  setTimeout(() => setLinkCopied(false), 2500);
+                } catch {
+                  window.prompt('Copie o link para os líderes:', url);
+                }
+              }}
+              className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 active:scale-95 transition-all dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+              title="Link para os líderes cadastrarem os voluntários do próprio ministério"
+            >
+              {linkCopied ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+              <span>{linkCopied ? 'Link copiado!' : 'Link para Líderes'}</span>
+            </button>
+          )}
           {isBaseLeader && (
             <button
               onClick={() => {
