@@ -88,6 +88,8 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
   const [meetingTime, setMeetingTime] = useState('');
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
+  // Bairros vizinhos atendidos (separados por vírgula)
+  const [nearbyInput, setNearbyInput] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   // Modal de Nova Cidade
@@ -227,9 +229,11 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
   }, [cities, visitors]);
 
   // Conecta visitantes aos iGrupos pelo bairro e cidade, e separa os que são apenas da cidade
-  const { groupMatchedVisitors, cityScopeVisitors } = useMemo(() => {
+  const { groupMatchedVisitors, groupNearbyVisitorIds, cityScopeVisitors } = useMemo(() => {
     const matchedMap: Record<string, ServiceVisitor[]> = {};
+    const nearbyIds: Record<string, Set<string>> = {};
     for (const g of groups) {
+      nearbyIds[g.id] = new Set();
       matchedMap[g.id] = [];
     }
 
@@ -249,11 +253,14 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
       // 2. Match por cidade + bairro compatível
       let matchedAnyGroup = false;
       for (const g of groups) {
-        if (
-          normalizeRegionText(g.city) === vCityNorm &&
-          isNeighborhoodMatch(v.neighborhood, g.neighborhood)
-        ) {
+        if (normalizeRegionText(g.city) !== vCityNorm) continue;
+        if (isNeighborhoodMatch(v.neighborhood, g.neighborhood)) {
           matchedMap[g.id].push(v);
+          matchedAnyGroup = true;
+        } else if ((g.nearby_neighborhoods || []).some((nb) => isNeighborhoodMatch(v.neighborhood, nb))) {
+          // Bairro vizinho cadastrado no iGrupo
+          matchedMap[g.id].push(v);
+          nearbyIds[g.id].add(v.id);
           matchedAnyGroup = true;
         }
       }
@@ -274,6 +281,7 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
 
     return {
       groupMatchedVisitors: matchedMap,
+      groupNearbyVisitorIds: nearbyIds,
       cityScopeVisitors: inActiveCity,
     };
   }, [groups, visitors, activeCityTab]);
@@ -320,6 +328,7 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
     setMeetingTime('');
     setPhone('');
     setNotes('');
+    setNearbyInput('');
     setIsModalOpen(true);
   };
 
@@ -341,6 +350,7 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
     setMeetingTime(group.meeting_time || '');
     setPhone(group.phone || '');
     setNotes(group.notes || '');
+    setNearbyInput((group.nearby_neighborhoods || []).join(', '));
     setIsModalOpen(true);
   };
 
@@ -379,6 +389,7 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
             meeting_time: meetingTime.trim(),
             phone: phone.trim(),
             notes: notes.trim(),
+            nearby_neighborhoods: nearbyInput,
           }),
         });
         const data = await res.json();
@@ -396,6 +407,7 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
             meeting_time: meetingTime.trim(),
             phone: phone.trim(),
             notes: notes.trim(),
+            nearby_neighborhoods: nearbyInput,
             created_by: profile?.id,
           }),
         });
@@ -889,6 +901,15 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
                       </span>
                     </div>
 
+                    {g.nearby_neighborhoods && g.nearby_neighborhoods.length > 0 && (
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-slate-500 dark:text-slate-400 font-medium shrink-0">Atende também:</span>
+                        <span className="text-right font-semibold text-slate-700 dark:text-slate-300">
+                          {g.nearby_neighborhoods.join(', ')}
+                        </span>
+                      </div>
+                    )}
+
                     {(g.meeting_day || g.meeting_time) && (
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1">
@@ -934,7 +955,7 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
                     <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
                       <p className="text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
                         <Users className="h-3.5 w-3.5" />
-                        <span>Visitantes deste bairro ({matchedVisitors.length})</span>
+                        <span>Visitantes deste bairro e próximos ({matchedVisitors.length})</span>
                       </p>
 
                       <div className="space-y-2">
@@ -958,6 +979,7 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
                                   <p className="text-[10px] text-slate-600 dark:text-slate-300 truncate">
                                     {v.city}
                                     {v.neighborhood ? ` • ${v.neighborhood}` : ''}
+                                    {groupNearbyVisitorIds[g.id]?.has(v.id) ? ' (bairro próximo)' : ''}
                                     {v.phone ? ` • ${v.phone}` : ''}
                                   </p>
                                 </div>
@@ -1093,6 +1115,22 @@ export const IGroupsView: React.FC<IGroupsViewProps> = ({ isPublicLink = false }
                     className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Bairros próximos atendidos (opcional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ex: Centro, Parque dos Anjos"
+                  value={nearbyInput}
+                  onChange={(e) => setNearbyInput(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"
+                />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                  Separe por vírgula. Visitantes desses bairros também são encaminhados para este iGrupo.
+                </p>
               </div>
 
               {selectedCityOption === CUSTOM_CITY_OPTION && (

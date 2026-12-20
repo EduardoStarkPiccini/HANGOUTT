@@ -21,6 +21,20 @@ function slugifyCity(city: string): string {
     .replace(/^_+|_+$/g, '');
 }
 
+function parseNearby(value: unknown): string[] {
+  const raw = Array.isArray(value) ? value : String(value || '').split(/[,;\n]/);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const t = String(item || '').trim();
+    if (t && !seen.has(t.toLowerCase())) {
+      seen.add(t.toLowerCase());
+      out.push(t);
+    }
+  }
+  return out.slice(0, 20);
+}
+
 function parseGroupRecord(record: {
   id: string;
   resource_id: string | null;
@@ -40,6 +54,7 @@ function parseGroupRecord(record: {
       leaders,
       city,
       neighborhood,
+      nearby_neighborhoods: parseNearby(parsed.nearby_neighborhoods),
       meeting_day: parsed.meeting_day ? String(parsed.meeting_day) : undefined,
       meeting_time: parsed.meeting_time ? String(parsed.meeting_time) : undefined,
       phone: parsed.phone ? String(parsed.phone) : undefined,
@@ -175,10 +190,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Informe o bairro do iGrupo.' }, { status: 400 });
     }
 
+    const nearby = parseNearby(body.nearby_neighborhoods);
     const payload = {
       leaders,
       city,
       neighborhood,
+      nearby_neighborhoods: nearby.length > 0 ? nearby : undefined,
       meeting_day: meetingDay || undefined,
       meeting_time: meetingTime || undefined,
       phone: phone || undefined,
@@ -243,10 +260,13 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Líderes, cidade e bairro são obrigatórios.' }, { status: 400 });
     }
 
+    const nearbyUpdated =
+      body.nearby_neighborhoods !== undefined ? parseNearby(body.nearby_neighborhoods) : current.nearby_neighborhoods || [];
     const updatedPayload = {
       leaders,
       city,
       neighborhood,
+      nearby_neighborhoods: nearbyUpdated.length > 0 ? nearbyUpdated : undefined,
       meeting_day: body.meeting_day !== undefined ? String(body.meeting_day).trim() || undefined : current.meeting_day,
       meeting_time: body.meeting_time !== undefined ? String(body.meeting_time).trim() || undefined : current.meeting_time,
       phone: body.phone !== undefined ? String(body.phone).trim() || undefined : current.phone,

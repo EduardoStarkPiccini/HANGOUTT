@@ -71,6 +71,8 @@ export interface IGroup {
   leaders: string;
   city: string;
   neighborhood: string;
+  /** Bairros vizinhos cujos visitantes também são encaminhados para este iGrupo */
+  nearby_neighborhoods?: string[];
   meeting_day?: string;
   meeting_time?: string;
   phone?: string;
