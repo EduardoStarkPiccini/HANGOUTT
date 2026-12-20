@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { OFFICIAL_MINISTRIES } from '@/lib/supabase/service';
 import { authFetch } from '@/lib/supabase/authFetch';
 import { parseMinistryList } from '@/lib/ministryUtils';
+import type { ExtraMinistry } from '@/app/api/volunteer-ministries/route';
 import { Volunteer, MinistryLeaderRecord } from '@/types/hangout';
 import { 
   Users, 
@@ -40,18 +41,97 @@ export const VolunteersView: React.FC = () => {
     return parsed.length > 0 ? parsed : [OFFICIAL_MINISTRIES[0].name];
   }, [profile?.ministry]);
 
-  // Lista oficial de ministérios idêntica à tela de Dados do Culto
+  // Ministérios extras: existem só na Base de Voluntários (não entram em Dados de Cultos nem nas métricas)
+  const [extraMinistries, setExtraMinistries] = useState<ExtraMinistry[]>([]);
+  const loadExtraMinistries = useCallback(async () => {
+    try {
+      const res = await fetch('/api/volunteer-ministries', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.ministries)) setExtraMinistries(data.ministries);
+    } catch {
+      // lista extra é opcional
+    }
+  }, []);
+  useEffect(() => {
+    loadExtraMinistries();
+  }, [loadExtraMinistries]);
+
+  // Lista oficial (idêntica à tela de Dados do Culto) + ministérios extras da base de voluntários
   const officialMinistryList = useMemo(() => {
-    return OFFICIAL_MINISTRIES.map((om) => {
+    const official = OFFICIAL_MINISTRIES.map((om) => {
       const dbMatch = ministries.find((m) => m.name === om.name);
       return {
         id: dbMatch?.id || om.name,
         name: om.name,
         description: om.description,
-        color_hex: dbMatch?.color_hex || om.color
+        color_hex: dbMatch?.color_hex || om.color,
+        isExtra: false,
       };
     });
-  }, [ministries]);
+    const officialNames = new Set(official.map((o) => o.name.toLowerCase()));
+    const extras = extraMinistries
+      .filter((em) => !officialNames.has(em.name.toLowerCase()))
+      .map((em) => ({
+        id: em.id,
+        name: em.name,
+        description: em.description || 'Ministério da base de voluntários (sem dados de culto)',
+        color_hex: em.color,
+        isExtra: true,
+      }));
+    return [...official, ...extras];
+  }, [ministries, extraMinistries]);
+
+  // Modal "Novo Ministério"
+  const [isMinistryModalOpen, setIsMinistryModalOpen] = useState(false);
+  const [newMinistryName, setNewMinistryName] = useState('');
+  const [newMinistryDescription, setNewMinistryDescription] = useState('');
+  const [savingMinistry, setSavingMinistry] = useState(false);
+  const [ministryError, setMinistryError] = useState<string | null>(null);
+
+  const handleCreateMinistry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMinistryName.trim()) {
+      setMinistryError('Informe o nome do ministério.');
+      return;
+    }
+    try {
+      setSavingMinistry(true);
+      setMinistryError(null);
+      const res = await authFetch('/api/volunteer-ministries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newMinistryName.trim(), description: newMinistryDescription.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setMinistryError(json.error || 'Erro ao salvar ministério.');
+        return;
+      }
+      setIsMinistryModalOpen(false);
+      setNewMinistryName('');
+      setNewMinistryDescription('');
+      await loadExtraMinistries();
+    } catch {
+      setMinistryError('Erro de conexão ao salvar ministério.');
+    } finally {
+      setSavingMinistry(false);
+    }
+  };
+
+  const handleDeleteExtraMinistry = async (id: string, name: string) => {
+    if (!confirm(`Remover o ministério "${name}" da lista? Os voluntários continuam cadastrados.`)) return;
+    try {
+      const res = await authFetch(`/api/volunteer-ministries?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        alert(json.error || 'Erro ao remover ministério.');
+        return;
+      }
+      await loadExtraMinistries();
+    } catch {
+      alert('Erro de conexão ao remover ministério.');
+    }
+  };
 
   // Sub-abas de visualização (somente Base Completa, Por Ministério e Painel dos 10 Ministérios)
   const [viewMode, setViewMode] = useState<'all' | 'by_ministry' | 'ministries_overview'>('all');
@@ -409,6 +489,20 @@ export const VolunteersView: React.FC = () => {
               <span>Cadastrar Líder</span>
             </button>
           )}
+          {isBaseLeader && (
+            <button
+              onClick={() => {
+                setMinistryError(null);
+                setNewMinistryName('');
+                setNewMinistryDescription('');
+                setIsMinistryModalOpen(true);
+              }}
+              className="flex items-center gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-bold text-blue-800 hover:bg-blue-100 active:scale-95 transition-all dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300 dark:hover:bg-blue-500/25"
+            >
+              <Building2 className="h-4 w-4" />
+              <span>Novo Ministério</span>
+            </button>
+          )}
           <button
             onClick={handleOpenCreateModal}
             className="flex items-center gap-2 rounded-2xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/30 hover:bg-blue-700 active:scale-95 transition-all"
@@ -472,7 +566,7 @@ export const VolunteersView: React.FC = () => {
             }`}
           >
             <ShieldCheck className="h-4 w-4" />
-            <span>Gestão dos 9 Ministérios</span>
+            <span>Gestão dos Ministérios</span>
           </button>
         )}
       </div>
@@ -718,9 +812,21 @@ export const VolunteersView: React.FC = () => {
                         <div className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: min.color_hex || '#2563EB' }} />
                         <h4 className="font-black text-slate-900 dark:text-white text-base">{min.name}</h4>
                       </div>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-black text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                        {count} voluntários
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-black text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          {count} voluntários
+                        </span>
+                        {min.isExtra && isBaseLeader && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteExtraMinistry(min.id, min.name)}
+                            className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15"
+                            title="Remover ministério da lista"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                       {min.description}
@@ -1086,6 +1192,80 @@ export const VolunteersView: React.FC = () => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* Modal: Novo Ministério (só para a Base de Voluntários) */}
+      {isMinistryModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={handleCreateMinistry}
+            className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white">Novo Ministério</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Aparece só na Base de Voluntários. Não entra em Dados de Cultos nem nas métricas.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMinistryModalOpen(false)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {ministryError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
+                {ministryError}
+              </div>
+            )}
+
+            <div>
+              <label className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300">Nome do ministério *</label>
+              <input
+                type="text"
+                autoFocus
+                maxLength={60}
+                value={newMinistryName}
+                onChange={(e) => setNewMinistryName(e.target.value)}
+                placeholder="Ex: Kids, Intercessão, Som..."
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm font-semibold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300">Descrição (opcional)</label>
+              <input
+                type="text"
+                maxLength={200}
+                value={newMinistryDescription}
+                onChange={(e) => setNewMinistryDescription(e.target.value)}
+                placeholder="O que esse ministério faz"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsMinistryModalOpen(false)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={savingMinistry}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
+              >
+                {savingMinistry ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                <span>Adicionar Ministério</span>
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
