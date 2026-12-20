@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { supabase } from '@/lib/supabase/client';
 import { Session, User } from '@supabase/supabase-js';
 import { UserProfile, UserRole, UserStatus } from '@/types/hangout';
+import { useTheme, ThemeMode } from '@/context/ThemeContext';
 
 interface AuthContextType {
   session: Session | null;
@@ -31,11 +32,26 @@ export const AuthProvider: React.FC<{
   children: React.ReactNode;
   customProfile?: UserProfile | null;
 }> = ({ children, customProfile }) => {
+  const { setActiveUserKey } = useTheme();
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(customProfile !== undefined ? customProfile : null);
   const [isLoading, setIsLoading] = useState(customProfile !== undefined ? false : true);
   const [isPendingApproval, setIsPendingApproval] = useState(false);
+
+  // Sincroniza preferência individual de tema por usuário
+  useEffect(() => {
+    if (customProfile !== undefined) {
+      setActiveUserKey(customProfile?.id || 'guest', null, false);
+      return;
+    }
+    if (user?.id) {
+      const remoteTheme = (user.user_metadata?.theme as ThemeMode | undefined) || null;
+      setActiveUserKey(user.id, remoteTheme, true);
+    } else if (!isLoading) {
+      setActiveUserKey('guest', null, false);
+    }
+  }, [customProfile, user, isLoading, setActiveUserKey]);
 
   const loadUserProfile = useCallback(async (userId: string, userEmail?: string) => {
     try {
@@ -61,19 +77,20 @@ export const AuthProvider: React.FC<{
           data.full_name?.toLowerCase() === 'eduardo piccini' ||
           data.full_name?.toLowerCase() === 'nicole stark';
 
-        if (data.status === 'pending' && !isOfficialBase) {
+        if ((data.status !== 'approved' || !data.is_active) && !isOfficialBase) {
           setIsPendingApproval(true);
         } else {
           setIsPendingApproval(false);
         }
       } else if (userEmail === 'eduardopiccinimartins@gmail.com') {
-        // Fallback garantido para Eduardo Piccini como Líder Base
+        // Fallback garantido para Eduardo Piccini como Líder de Ministério (Hangout)
         const adminProfile: UserProfile = {
           id: userId,
           full_name: 'Eduardo Piccini',
           email: 'eduardopiccinimartins@gmail.com',
-          role: 'lider_base',
-          team: 'Liderança Base',
+          role: 'lider_ministerio',
+          team: 'Geral',
+          ministry: 'Hangout',
           status: 'approved',
           is_active: true,
           created_at: new Date().toISOString()
@@ -121,9 +138,24 @@ export const AuthProvider: React.FC<{
       }
     });
 
+    const handleFocusRefresh = () => {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (mounted && session?.user) {
+          loadUserProfile(session.user.id, session.user.email);
+        }
+      });
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleFocusRefresh);
+    }
+
     return () => {
       mounted = false;
       subscription.unsubscribe();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleFocusRefresh);
+      }
     };
   }, [loadUserProfile, customProfile]);
 

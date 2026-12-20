@@ -21,7 +21,7 @@ export const MinistriesView: React.FC = () => {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-black text-slate-900 sm:text-2xl">10 Ministérios Oficiais</h2>
+            <h2 className="text-xl font-black text-slate-900 sm:text-2xl">9 Ministérios Oficiais</h2>
             {isTeamLeader ? (
               <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 border border-amber-200">
                 ⚡ Seu Time: {userTeam}
@@ -34,14 +34,14 @@ export const MinistriesView: React.FC = () => {
           </div>
           <p className="text-xs text-slate-500">
             {isTeamLeader 
-              ? `Estrutura de voluntários do ${userTeam} servindo nos 10 ministérios oficiais`
-              : 'Estrutura oficial de serviço: Hangout, Staff, Projeção, Stories, Fotos, Infra, Gestão, Profético, Músicos e Ministração'}
+              ? `Estrutura de voluntários do ${userTeam} servindo nos 9 ministérios oficiais`
+              : 'Estrutura oficial de serviço: Hangout, Staff, Projeção, Stories, Fotos, Infra, Gestão, Profético e Músicos'}
           </p>
         </div>
 
         <div className="flex items-center gap-2 rounded-xl bg-blue-50 px-3.5 py-2 text-xs font-bold text-blue-700">
           <Sparkles className="h-4 w-4" />
-          <span>10 Times Ativos</span>
+          <span>9 Ministérios Ativos</span>
         </div>
       </div>
 

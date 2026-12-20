@@ -1,7 +1,8 @@
 export type UserRole = 
   | 'lider_base' 
-  | 'lider_time' 
+  | 'conselho'
   | 'lider_ministerio'
+  | 'lider_time' 
   | 'volunteer';
 
 export type UserStatus = 'pending' | 'approved' | 'rejected' | 'inactive' | 'deleted';
@@ -14,13 +15,70 @@ export type HangoutPageKey =
   | 'schedules' // NOVA ABA: ESCALAS
   | 'volunteers' 
   | 'visitors' 
+  | 'igrupos'
   | 'integration'
+  | 'leadership_tree'
   | 'user_admin'
   // Chaves mantidas temporariamente para compatibilidade se necessário
   | 'visitor_card'
   | 'ministries' 
   | 'reports' 
   | 'approvals';
+
+export interface PastorNode {
+  id: string;
+  name: string;
+  title?: string;
+}
+
+export interface CouncilCoupleNode {
+  id: string;
+  names: string;
+  ministries: string[];
+}
+
+export interface CustomLeadershipMinistry {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export interface TreeMinistryLeaderItem {
+  id: string;
+  name: string;
+}
+
+export interface MinistryLeaderRecord {
+  id: string;
+  full_name: string;
+  ministries: string[];
+  profile_id?: string;
+  source?: 'manual' | 'profile';
+}
+
+export interface LeadershipTreeData {
+  pastors: PastorNode[];
+  councilCouples: CouncilCoupleNode[];
+  customMinistries: CustomLeadershipMinistry[];
+  treeLeaders: Record<string, TreeMinistryLeaderItem[]>;
+  ministryLeaders: MinistryLeaderRecord[];
+}
+
+export const DEFAULT_IGROUP_CITIES = ['Cachoeirinha', 'Gravataí', 'Porto Alegre'] as const;
+
+export interface IGroup {
+  id: string;
+  leaders: string;
+  city: string;
+  neighborhood: string;
+  meeting_day?: string;
+  meeting_time?: string;
+  phone?: string;
+  notes?: string;
+  created_by?: string;
+  created_at: string;
+  updated_at?: string;
+}
 
 export interface UserProfile {
   id: string;
@@ -65,10 +123,8 @@ export interface BaseLeaderInfo {
 }
 
 export const OFFICIAL_BASE_LEADERS: BaseLeaderInfo[] = [
-  { name: 'Nicole stark', couple: 'Nicole stark & Eduardo Piccini', role: 'lider_base', title: 'Líder Base' },
-  { name: 'Eduardo Piccini', couple: 'Nicole stark & Eduardo Piccini', role: 'lider_base', title: 'Líder Base' },
-  { name: 'josue henkc', couple: 'josue henkc & isabelle adamatti', role: 'lider_base', title: 'Líder Base' },
-  { name: 'isabelle adamatti', couple: 'josue henkc & isabelle adamatti', role: 'lider_base', title: 'Líder Base' },
+  { name: 'Ketlin Storck', couple: 'Ketlin Storck & Patrick Storck', role: 'lider_base', title: 'Pastores' },
+  { name: 'Patrick Storck', couple: 'Ketlin Storck & Patrick Storck', role: 'lider_base', title: 'Pastores' },
 ];
 
 export interface Ministry {
@@ -122,7 +178,6 @@ export interface Service {
   volunteers_served_count: number; // Quantidade de voluntários que serviram
   volunteers_served_ids?: string[]; // IDs dos voluntários selecionados
   ministry_breakdown?: MinistryBreakdown;
-  ministry_volunteers_count?: Record<string, number>; // Seção: Voluntários servindo por ministério
   serving_team?: string; // 'Time 1' | 'Time 2' | 'Time 3' | 'Time 4'
   notes?: string;
   status: ServiceStatus;
@@ -151,23 +206,33 @@ export interface ServiceParticipation {
   created_at: string;
 }
 
+export type ContactType = 'visitante' | 'aceitou_jesus' | 'batismo' | 'reconciliacao';
+
 export interface ServiceVisitor {
   id: string;
   service_id?: string;
   full_name: string;
   age?: number;
+  city?: string; // Cidade / Região do visitante
+  neighborhood?: string;
   phone?: string;
-  visit_date: string; // Data da primeira visita
+  visit_date: string; // Data do culto / captação
+  contact_type?: ContactType;
   accompanied: boolean; // false = sozinho, true = acompanhado
   contact_volunteer_name?: string; // Quem recebeu ou acompanhou
   registered_by_volunteer_id?: string;
   registered_by_name?: string;
   interests?: string[];
   notes?: string;
-  // Indicadores de acompanhamento (Checkboxes)
-  contacted_by_integration?: boolean; // 1. Integração já entrou em contato?
-  participated_igrupo?: boolean;      // 2. Já participou de um IGrupo?
-  participated_outblend?: boolean;    // 3. Já participou do Outblend?
+  // Conexão e confirmação de contato com iGrupos
+  igrupo_contacted?: boolean;
+  igrupo_contacted_at?: string;
+  igrupo_contacted_by?: string;
+  igrupo_contacted_group_id?: string;
+  // Indicadores legados mantidos como opcionais para compatibilidade com dados existentes
+  contacted_by_integration?: boolean;
+  participated_igrupo?: boolean;
+  participated_outblend?: boolean;
   // Arquivamento
   is_archived?: boolean;
   archived_at?: string;

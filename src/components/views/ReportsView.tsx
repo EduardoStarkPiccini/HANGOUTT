@@ -53,7 +53,7 @@ export const ReportsView: React.FC = () => {
               </span>
             ) : (
               <span className="rounded-full bg-purple-100 px-3 py-0.5 text-xs font-bold text-purple-800 border border-purple-200 flex items-center gap-1">
-                <Crown className="h-3 w-3" /> Acesso Geral (Líder Base)
+                <Crown className="h-3 w-3" /> Acesso Geral (Pastores)
               </span>
             )}
           </div>

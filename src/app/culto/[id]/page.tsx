@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Service } from '@/types/hangout';
+import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { 
   Flame, 
   Calendar, 
@@ -31,7 +32,6 @@ const OFFICIAL_MINISTRIES = [
   { name: 'Gestão', desc: 'Métricas & Suporte', color: '#0369A1' },
   { name: 'Profético', desc: 'Intercessão & Oração', color: '#B45309' },
   { name: 'Músicos', desc: 'Banda & Instrumentos', color: '#BE185D' },
-  { name: 'Ministração', desc: 'Voz & Direção de Louvor', color: '#9D174D' },
 ];
 
 function SharedServiceContent() {
@@ -91,34 +91,37 @@ function SharedServiceContent() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#071324] text-white p-4">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] text-slate-900 dark:bg-[#071324] dark:text-white p-4">
         <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-blue-700 to-blue-500 shadow-xl shadow-blue-600/40">
           <Flame className="h-8 w-8 text-white animate-pulse" />
         </div>
-        <p className="mt-4 text-xs font-bold text-blue-300">Carregando dados do culto...</p>
+        <p className="mt-4 text-xs font-bold text-blue-600 dark:text-blue-300">Carregando dados do culto...</p>
       </div>
     );
   }
 
   if (isRevoked || errorMsg || !service) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#071324] p-4 text-white">
-        <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/5 p-6 sm:p-8 backdrop-blur-xl text-center shadow-2xl">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/30">
+      <div className="relative flex min-h-screen items-center justify-center bg-slate-100 p-4 text-slate-900 dark:bg-[#071324] dark:text-white">
+        <div className="absolute right-4 top-4">
+          <ThemeToggle />
+        </div>
+        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 text-center shadow-2xl dark:border-white/10 dark:bg-white/5 dark:backdrop-blur-xl">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-500 border border-rose-500/30 dark:text-rose-400">
             <AlertTriangle className="h-7 w-7" />
           </div>
 
-          <h2 className="mt-4 text-xl font-black text-white">
+          <h2 className="mt-4 text-xl font-black text-slate-900 dark:text-white">
             {isRevoked ? 'Link Desativado' : 'Culto Não Encontrado'}
           </h2>
 
-          <p className="mt-2 text-xs text-slate-300 leading-relaxed">
+          <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             {isRevoked 
               ? 'Este link foi revogado ou desativado pela liderança do Hangout. Para consultar os dados atualizados, solicite um novo link à coordenação.'
               : (errorMsg || 'Não foi possível encontrar os dados para este link compartilhado.')}
           </p>
 
-          <div className="mt-6 pt-4 border-t border-white/10 text-[11px] text-slate-400">
+          <div className="mt-6 pt-4 border-t border-slate-200 dark:border-white/10 text-[11px] text-slate-400">
             Outside & Ivales • Ministério Hangout
           </div>
         </div>
@@ -127,43 +130,53 @@ function SharedServiceContent() {
   }
 
   const breakdown = (service.ministry_breakdown || {}) as Record<string, { count: number; names: string }>;
-  const totalVol = service.volunteers_served_count || Object.values(breakdown).reduce((acc, m) => acc + (m.count || 0), 0);
+  const breakdownSum = Object.entries(breakdown).reduce((acc, [key, m]) => {
+    if (key === 'Ministração') return acc;
+    return acc + (Number(m?.count) || 0);
+  }, 0);
+  const hasPreacher = Boolean(service.preacher_name && service.preacher_name.trim());
+  const totalVol = breakdownSum > 0
+    ? Math.max(service.volunteers_served_count || 0, breakdownSum + (hasPreacher ? 1 : 0))
+    : (service.volunteers_served_count || (hasPreacher ? 1 : 0));
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 selection:bg-blue-600 selection:text-white">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 dark:bg-[#070B14] dark:text-slate-100 selection:bg-blue-600 selection:text-white transition-colors">
       {/* Top Header Barra */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md px-4 py-3 sm:px-6">
-        <div className="mx-auto flex max-w-5xl items-center justify-between">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md px-4 py-3 sm:px-6 dark:border-slate-800 dark:bg-[#0B1220]/90">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md shadow-blue-600/30">
               <Flame className="h-5 w-5" />
             </div>
             <div>
-              <span className="text-xs font-black tracking-wider text-slate-900 block leading-tight">
+              <span className="text-xs font-black tracking-wider text-slate-900 dark:text-white block leading-tight">
                 HANGOUT
               </span>
-              <span className="text-[10px] text-blue-600 font-bold block leading-tight">
+              <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold block leading-tight">
                 Relatório Oficial de Culto
               </span>
             </div>
           </div>
 
-          <button
-            onClick={handleCopyLink}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 active:scale-95 transition-all"
-          >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
-                <span className="text-emerald-700">Link Copiado!</span>
-              </>
-            ) : (
-              <>
-                <Share2 className="h-3.5 w-3.5 text-blue-600" />
-                <span>Compartilhar</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <button
+              onClick={handleCopyLink}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 active:scale-95 transition-all dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span className="text-emerald-700 dark:text-emerald-400">Link Copiado!</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>Compartilhar</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -199,78 +212,78 @@ function SharedServiceContent() {
 
         {/* 6 Indicadores Principais do Culto */}
         <div>
-          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
             Indicadores do Culto
           </h2>
 
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
             {/* 1. Membros Presentes */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                 <span className="text-[11px] font-bold uppercase">Membros</span>
-                <Users className="h-4 w-4 text-emerald-600" />
+                <Users className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               </div>
-              <p className="mt-2 text-2xl font-black text-slate-900">
+              <p className="mt-2 text-2xl font-black text-slate-900 dark:text-white">
                 {(service.members_attendance ?? service.total_attendance ?? 0).toLocaleString('pt-BR')}
               </p>
               <p className="mt-0.5 text-[10px] text-slate-400">Membros presentes</p>
             </div>
 
             {/* 2. Visitantes */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between text-blue-600">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between text-blue-600 dark:text-blue-400">
                 <span className="text-[11px] font-bold uppercase">Visitas</span>
                 <UserPlus className="h-4 w-4" />
               </div>
-              <p className="mt-2 text-2xl font-black text-blue-600">
+              <p className="mt-2 text-2xl font-black text-blue-600 dark:text-blue-400">
                 {service.total_visitors.toLocaleString('pt-BR')}
               </p>
               <p className="mt-0.5 text-[10px] text-slate-400">Novos contatos</p>
             </div>
 
             {/* 3. Aceitaram Jesus */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between text-rose-600">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between text-rose-600 dark:text-rose-400">
                 <span className="text-[11px] font-bold uppercase">Jesus</span>
                 <HeartHandshake className="h-4 w-4" />
               </div>
-              <p className="mt-2 text-2xl font-black text-rose-600">
+              <p className="mt-2 text-2xl font-black text-rose-600 dark:text-rose-400">
                 {service.decisions_jesus.toLocaleString('pt-BR')}
               </p>
               <p className="mt-0.5 text-[10px] text-slate-400">Decisão por Cristo</p>
             </div>
 
             {/* 4. Reconciliação */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between text-purple-600">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between text-purple-600 dark:text-purple-400">
                 <span className="text-[11px] font-bold uppercase">Reconciliação</span>
                 <Sparkles className="h-4 w-4" />
               </div>
-              <p className="mt-2 text-2xl font-black text-purple-600">
+              <p className="mt-2 text-2xl font-black text-purple-600 dark:text-purple-400">
                 {service.reconciliations.toLocaleString('pt-BR')}
               </p>
               <p className="mt-0.5 text-[10px] text-slate-400">Retorno aos caminhos</p>
             </div>
 
             {/* 5. Batismos */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between text-cyan-600">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between text-cyan-600 dark:text-cyan-400">
                 <span className="text-[11px] font-bold uppercase">Batismos</span>
                 <Droplets className="h-4 w-4" />
               </div>
-              <p className="mt-2 text-2xl font-black text-cyan-600">
+              <p className="mt-2 text-2xl font-black text-cyan-600 dark:text-cyan-400">
                 {service.baptism_decisions.toLocaleString('pt-BR')}
               </p>
               <p className="mt-0.5 text-[10px] text-slate-400">Decisão por batismo</p>
             </div>
 
             {/* 6. Voluntários Servindo */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-              <div className="flex items-center justify-between text-emerald-600">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
                 <span className="text-[11px] font-bold uppercase">Serviram</span>
                 <CheckCircle2 className="h-4 w-4" />
               </div>
-              <p className="mt-2 text-2xl font-black text-emerald-600">
+              <p className="mt-2 text-2xl font-black text-emerald-600 dark:text-emerald-400">
                 {totalVol.toLocaleString('pt-BR')}
               </p>
               <p className="mt-0.5 text-[10px] text-slate-400">Voluntários escalados</p>
@@ -279,55 +292,50 @@ function SharedServiceContent() {
         </div>
 
         {/* Detalhamento por Ministério */}
-        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <div>
-              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-blue-600" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                 <span>Voluntários por Ministério</span>
               </h3>
-              <p className="text-xs text-slate-500">
-                Equipe escalada e atuante nos 10 ministérios oficiais neste culto
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Equipe escalada e atuante nos 9 ministérios oficiais neste culto
               </p>
             </div>
-            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-black text-blue-700">
+            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-black text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
               {totalVol} servindo
             </span>
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {OFFICIAL_MINISTRIES.map((min) => {
-              const isMinistracao = min.name === 'Ministração';
               const data = breakdown[min.name] || { count: 0, names: '' };
-              const hasServed = isMinistracao ? Boolean(data.names || (data.count || 0) > 0) : (data.count || 0) > 0;
+              const count = Number(data.count) || 0;
+              const hasServed = count > 0;
 
               return (
                 <div 
                   key={min.name}
                   className={`rounded-2xl border p-3.5 transition-all ${
                     hasServed 
-                      ? 'border-blue-200 bg-blue-50/30' 
-                      : 'border-slate-100 bg-slate-50/50 opacity-60'
+                      ? 'border-blue-200 bg-blue-50/30 dark:border-blue-500/40 dark:bg-blue-500/10' 
+                      : 'border-slate-100 bg-slate-50/50 opacity-60 dark:border-slate-800 dark:bg-slate-900/60'
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-xs text-slate-900">{min.name}</span>
+                    <span className="font-bold text-xs text-slate-900 dark:text-white">{min.name}</span>
                     <span 
                       className="rounded-full px-2 py-0.5 text-[10px] font-black text-white"
                       style={{ backgroundColor: min.color }}
                     >
-                      {isMinistracao ? (data.names ? '1' : data.count || 0) : (data.count || 0)}
+                      {count}
                     </span>
                   </div>
                   <span className="text-[10px] text-slate-400 block mt-0.5">{min.desc}</span>
 
-                  {isMinistracao ? (
-                    <div className="mt-2 border-t border-slate-200/60 pt-1.5 text-[11px] text-purple-900 font-bold">
-                      <span className="text-[9px] uppercase font-bold text-slate-400 block">Ministro(a):</span>
-                      <p className="line-clamp-2 leading-snug">{data.names || 'Não informado'}</p>
-                    </div>
-                  ) : data.names ? (
-                    <div className="mt-2 border-t border-slate-200/60 pt-1.5 text-[11px] text-slate-700 font-medium">
+                  {data.names ? (
+                    <div className="mt-2 border-t border-slate-200/60 dark:border-slate-700 pt-1.5 text-[11px] text-slate-700 dark:text-slate-300 font-medium">
                       <span className="text-[9px] uppercase font-bold text-slate-400 block">Escalados:</span>
                       <p className="line-clamp-2 leading-snug">{data.names}</p>
                     </div>
@@ -340,19 +348,19 @@ function SharedServiceContent() {
 
         {/* Observações do Culto */}
         {service.notes && (
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-sm">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-2">
-              <FileText className="h-4 w-4 text-blue-600" />
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-2">
+              <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               <span>Observações & Destaques do Culto</span>
             </h3>
-            <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-2xl border border-slate-100 whitespace-pre-wrap">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800 p-4 rounded-2xl border border-slate-100 dark:border-slate-700 whitespace-pre-wrap">
               {service.notes}
             </p>
           </div>
         )}
 
         {/* Rodapé Informativo */}
-        <div className="rounded-2xl border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-400">
+        <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-4 text-center text-[11px] text-slate-400">
           Relatório oficial compartilhado pelo <strong>Hangout Dashboard</strong>. Este link restrito dá acesso exclusivamente aos dados deste culto.
         </div>
       </main>

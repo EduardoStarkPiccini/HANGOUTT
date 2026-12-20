@@ -11,7 +11,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Dados incompletos para envio de notificação.' }, { status: 400 });
     }
 
-    const roleName = role === 'lider_time' ? 'Líder de Time' : role === 'lider_base' ? 'Líder Base' : 'Voluntário';
+    const roleName =
+      role === 'lider_time'
+        ? 'Líder de Time'
+        : role === 'lider_ministerio'
+        ? 'Líder de Ministério'
+        : role === 'lider_base'
+        ? 'Pastores'
+        : 'Voluntário';
     const approveUrl = `${APP_URL}/api/approve?id=${profileId}&action=approve`;
     const rejectUrl = `${APP_URL}/api/approve?id=${profileId}&action=reject`;
 
@@ -19,7 +26,7 @@ export async function POST(req: NextRequest) {
     const emailMessage = `
 Olá Eduardo,
 
-Uma nova pessoa se cadastrou no sistema do Hangout e aguarda sua aprovação como Líder Base:
+Uma nova pessoa se cadastrou no sistema do Hangout e aguarda aprovação dos Pastores:
 
 👤 Nome: ${fullName}
 🎖️ Cargo Solicitado: ${roleName}

@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { useHangout } from '@/context/HangoutContext';
 import { useAuth } from '@/context/AuthContext';
+import { ContactType } from '@/types/hangout';
+import { CONTACT_TYPE_OPTIONS } from '@/lib/visitorRegion';
 import { 
   ClipboardList, 
   CheckCircle2, 
@@ -32,14 +34,16 @@ export const VisitorCardView: React.FC = () => {
     ? services.filter(s => s.serving_team === userTeam)
     : services;
 
-  // Form State
+  // Form State (Nome completo, Telefone, Idade, Bairro, Tipo de Contato, Data)
   const [fullName, setFullName] = useState('');
   const [age, setAge] = useState<string>('');
   const [phone, setPhone] = useState('');
-  const [visitDate, setVisitDate] = useState(new Date().toISOString().split('T')[0]);
-  const [accompanied, setAccompanied] = useState(false); // false = Sozinho, true = Acompanhado
-  const [contactVolunteerName, setContactVolunteerName] = useState('');
-  const [serviceId, setServiceId] = useState('');
+  const [neighborhood, setNeighborhood] = useState('');
+  const [contactType, setContactType] = useState<ContactType>('visitante');
+  const [visitDate, setVisitDate] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState(false);
 
@@ -112,7 +116,7 @@ export const VisitorCardView: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim()) {
-      alert('Por favor, informe o nome do visitante.');
+      alert('Por favor, informe o nome completo do contato.');
       return;
     }
 
@@ -120,26 +124,25 @@ export const VisitorCardView: React.FC = () => {
       setIsSubmitting(true);
       await addVisitor({
         full_name: fullName.trim(),
-        age: age ? parseInt(age) : undefined,
+        age: age.trim() ? parseInt(age, 10) : undefined,
         phone: phone.trim() || undefined,
+        neighborhood: neighborhood.trim() || undefined,
+        contact_type: contactType,
         visit_date: visitDate,
-        accompanied,
-        contact_volunteer_name: contactVolunteerName.trim() || undefined,
-        service_id: serviceId || undefined
+        accompanied: false
       });
 
       setSuccessMessage(true);
-      // Reset campos principais
       setFullName('');
       setAge('');
       setPhone('');
-      setAccompanied(false);
+      setNeighborhood('');
+      setContactType('visitante');
 
-      // Auto ocultar feedback após 4s
       setTimeout(() => setSuccessMessage(false), 4000);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert('Erro ao salvar ficha de visitante. Verifique a conexão.');
+      alert(err?.message ? `Erro ao salvar contato: ${err.message}` : 'Erro ao salvar contato.');
     } finally {
       setIsSubmitting(false);
     }
@@ -151,13 +154,13 @@ export const VisitorCardView: React.FC = () => {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-black text-slate-900 sm:text-2xl">Ficha Oficial do Visitante</h2>
-            <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-800">
+            <h2 className="text-xl font-black text-slate-900 dark:text-white sm:text-2xl">Captação de Contatos</h2>
+            <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-800 dark:bg-blue-500/20 dark:text-blue-300">
               Uso dos Voluntários
             </span>
           </div>
-          <p className="text-xs text-slate-500">
-            Preenchimento rápido e intencional durante a recepção e cultos do Hangout
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Registro rápido durante os cultos com contagem automática nos dados daquela data
           </p>
         </div>
 
@@ -165,10 +168,10 @@ export const VisitorCardView: React.FC = () => {
           <button
             onClick={handleOpenShareModal}
             className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/30 hover:bg-blue-700 active:scale-95 transition-all"
-            title="Compartilhar link da ficha de visitantes com voluntários"
+            title="Compartilhar link da captação de contatos com voluntários"
           >
             <Share2 className="h-4 w-4" />
-            <span>Compartilhar Ficha</span>
+            <span>Compartilhar Captação</span>
           </button>
 
           <div className="flex items-center gap-2 rounded-xl bg-blue-50 px-3.5 py-2 text-xs font-bold text-blue-700 border border-blue-200/60">
@@ -178,16 +181,14 @@ export const VisitorCardView: React.FC = () => {
         </div>
       </div>
 
-      {/* Grid Principal: Formulário da Fichinha (Estilo Card Físico) + Lista de Recentes */}
+      {/* Grid Principal */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Formulário - Ficha Física Digitalizada */}
         <div className="lg:col-span-7">
           <div className="overflow-hidden rounded-3xl border-2 border-blue-500/30 bg-white shadow-xl shadow-blue-900/5">
-            {/* Header da Fichinha */}
             <div className="bg-gradient-to-r from-blue-700 to-blue-600 p-5 text-white">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-black uppercase tracking-wider">Ficha de Acolhimento</h3>
+                  <h3 className="text-base font-black uppercase tracking-wider">Captação de Contatos</h3>
                   <p className="text-[11px] text-blue-100">Outside & Ivales • Ministério Hangout</p>
                 </div>
                 <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 backdrop-blur-md">
@@ -196,50 +197,59 @@ export const VisitorCardView: React.FC = () => {
               </div>
             </div>
 
-            {/* Feedback de Sucesso */}
             {successMessage && (
               <div className="flex items-center gap-2 bg-emerald-500 px-5 py-3 text-xs font-bold text-white transition-all">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>Ficha cadastrada com sucesso! Dados computados no culto.</span>
+                <span>Contato salvo! Quantidade contabilizada automaticamente no culto dessa data.</span>
               </div>
             )}
 
-            {/* Formulário */}
-            <form onSubmit={handleSubmit} className="space-y-4 p-5 sm:p-7">
-              {/* 1. Nome do Visitante */}
+            <form onSubmit={handleSubmit} className="space-y-4 p-5 sm:p-7 dark:bg-slate-900">
+              {/* Classificação do Contato */}
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-bold uppercase text-slate-700">
-                  <User className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Nome do Visitante *</span>
+                <label className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300 block mb-2">
+                  Classificação no Culto *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {CONTACT_TYPE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setContactType(opt.value)}
+                      className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-bold transition-all ${
+                        contactType === opt.value
+                          ? opt.activeClass
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      <span>{opt.emoji}</span>
+                      <span>{opt.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 1. Nome Completo */}
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-bold uppercase text-slate-700 dark:text-slate-300">
+                  <User className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>Nome Completo *</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Nome completo do visitante"
+                  placeholder="Nome completo do contato"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"
                 />
               </div>
 
-              {/* 2. Idade e Telefone em linha */}
+              {/* 2. Telefone / WhatsApp e Data */}
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div>
-                  <label className="text-xs font-bold uppercase text-slate-700">Idade</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="120"
-                    placeholder="Ex: 22"
-                    value={age}
-                    onChange={(e) => setAge(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="flex items-center gap-1.5 text-xs font-bold uppercase text-slate-700">
-                    <Phone className="h-3.5 w-3.5 text-blue-600" />
+                  <label className="flex items-center gap-1.5 text-xs font-bold uppercase text-slate-700 dark:text-slate-300">
+                    <Phone className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                     <span>Telefone / WhatsApp</span>
                   </label>
                   <input
@@ -247,88 +257,51 @@ export const VisitorCardView: React.FC = () => {
                     placeholder="(00) 00000-0000"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"
                   />
                 </div>
-              </div>
-
-              {/* 3. Data de Visita e Culto Opcional */}
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div>
-                  <label className="flex items-center gap-1.5 text-xs font-bold uppercase text-slate-700">
-                    <Calendar className="h-3.5 w-3.5 text-blue-600" />
-                    <span>Data de Visita *</span>
+                  <label className="flex items-center gap-1.5 text-xs font-bold uppercase text-slate-700 dark:text-slate-300">
+                    <Calendar className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>Data do Culto</span>
                   </label>
                   <input
                     type="date"
-                    required
                     value={visitDate}
                     onChange={(e) => setVisitDate(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-semibold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-semibold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              {/* 3. Idade / Bairro */}
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300">Idade</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    placeholder="Ex: 22"
+                    value={age}
+                    onChange={(e) => {
+                      const clean = e.target.value.replace(/\D/g, '');
+                      setAge(clean === '' ? '' : clean.replace(/^0+(?=\d)/, ''));
+                    }}
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold uppercase text-slate-700">Culto (Opcional)</label>
-                  <select
-                    value={serviceId}
-                    onChange={(e) => setServiceId(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
-                  >
-                    <option value="">Vincular a um culto...</option>
-                    {availableServices.map(s => (
-                      <option key={s.id} value={s.id}>
-                        {s.service_name} ({new Date(s.service_date).toLocaleDateString('pt-BR')})
-                      </option>
-                    ))}
-                  </select>
+                  <label className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300">Bairro</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Centro"
+                    value={neighborhood}
+                    onChange={(e) => setNeighborhood(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"
+                  />
                 </div>
-              </div>
-
-              {/* 4. Se Veio Sozinho */}
-              <div>
-                <label className="flex items-center gap-1.5 text-xs font-bold uppercase text-slate-700">
-                  <Users className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Veio Sozinho ou Acompanhado?</span>
-                </label>
-                <div className="mt-2 grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setAccompanied(false)}
-                    className={`flex items-center justify-center rounded-xl p-3 text-xs font-bold transition-all ${
-                      !accompanied
-                        ? 'border-2 border-blue-600 bg-blue-50 text-blue-700 shadow-sm'
-                        : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    🙋‍♂️ Veio Sozinho
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAccompanied(true)}
-                    className={`flex items-center justify-center rounded-xl p-3 text-xs font-bold transition-all ${
-                      accompanied
-                        ? 'border-2 border-blue-600 bg-blue-50 text-blue-700 shadow-sm'
-                        : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    👥 Acompanhado (Amigos/Família)
-                  </button>
-                </div>
-              </div>
-
-              {/* 5. Responsável pelo Contato */}
-              <div>
-                <label className="text-xs font-bold uppercase text-slate-700">
-                  Responsável pelo Contato (Voluntário do Hangout)
-                </label>
-                <input
-                  type="text"
-                  placeholder="Nome do voluntário que acolheu o visitante"
-                  value={contactVolunteerName}
-                  onChange={(e) => setContactVolunteerName(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
-                />
               </div>
 
               {/* Botão de Envio */}
@@ -339,58 +312,57 @@ export const VisitorCardView: React.FC = () => {
                   className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 py-3.5 text-sm font-black text-white shadow-lg shadow-blue-600/30 transition-all hover:bg-blue-700 active:scale-98 disabled:opacity-50"
                 >
                   <Send className="h-4 w-4" />
-                  <span>{isSubmitting ? 'Salvando Ficha...' : 'Salvar Ficha do Visitante'}</span>
+                  <span>{isSubmitting ? 'Salvando Contato...' : 'Salvar Contato'}</span>
                 </button>
               </div>
             </form>
           </div>
         </div>
 
-        {/* Lista de Fichas Recentes Preenchidas */}
+        {/* Lista de Contatos Recentes */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <h3 className="font-bold text-slate-900 text-sm">Fichas Cadastradas Recentemente</h3>
-            <p className="text-xs text-slate-500">Últimos visitantes registrados pela equipe</p>
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <h3 className="font-bold text-slate-900 dark:text-white text-sm">Contatos Captados Recentemente</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Últimos registros lançados pela equipe</p>
 
             <div className="mt-4 space-y-3 max-h-[560px] overflow-y-auto pr-1">
               {visitors.length === 0 ? (
                 <div className="py-12 text-center text-slate-400">
-                  <ClipboardList className="mx-auto h-8 w-8 text-slate-300" />
-                  <p className="mt-2 text-xs font-bold text-slate-700">Nenhuma ficha preenchida ainda</p>
-                  <p className="text-[11px] text-slate-500">Preencha o formulário ao lado durante o culto.</p>
+                  <ClipboardList className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" />
+                  <p className="mt-2 text-xs font-bold text-slate-700 dark:text-slate-200">Nenhum contato captado ainda</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Preencha o formulário ao lado durante o culto.</p>
                 </div>
               ) : (
-                visitors.slice(0, 10).map((v) => (
-                  <div key={v.id} className="rounded-2xl border border-slate-100 bg-slate-50/60 p-3.5 text-xs">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <h4 className="font-bold text-slate-900 text-sm">{v.full_name}</h4>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          {v.age ? `${v.age} anos` : 'Idade n/d'} • {v.phone || 'Sem telefone'}
-                        </p>
+                visitors.slice(0, 10).map((v) => {
+                  const typeMeta = CONTACT_TYPE_OPTIONS.find((o) => o.value === (v.contact_type || 'visitante')) || CONTACT_TYPE_OPTIONS[0];
+                  return (
+                    <div key={v.id} className="rounded-2xl border border-slate-100 bg-slate-50/60 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-800/60">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className={`mb-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${typeMeta.badgeClass}`}>
+                            <span>{typeMeta.emoji}</span>
+                            <span>{typeMeta.shortLabel}</span>
+                          </span>
+                          <h4 className="font-bold text-slate-900 dark:text-white text-sm">{v.full_name}</h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            {v.age ? `${v.age} anos` : 'Idade n/d'} • {v.phone || 'Sem telefone'}{v.neighborhood ? ` • ${v.neighborhood}` : ''}
+                          </p>
+                        </div>
                       </div>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        v.accompanied ? 'bg-purple-100 text-purple-700' : 'bg-slate-200 text-slate-700'
-                      }`}>
-                        {v.accompanied ? 'Acompanhado' : 'Sozinho'}
-                      </span>
-                    </div>
 
-                    <div className="mt-2 flex items-center justify-between border-t border-slate-200/50 pt-2 text-[10px] text-slate-500">
-                      <span>Data: {new Date(v.visit_date || v.created_at).toLocaleDateString('pt-BR')}</span>
-                      <span className="font-semibold text-blue-700">
-                        {v.contact_volunteer_name ? `Contato: ${v.contact_volunteer_name}` : 'Recepção Hangout'}
-                      </span>
+                      <div className="mt-2 flex items-center justify-between border-t border-slate-200/50 dark:border-slate-700 pt-2 text-[10px] text-slate-500 dark:text-slate-400">
+                        <span>Culto: {new Date((v.visit_date || v.created_at) + ((v.visit_date && v.visit_date.length === 10) ? 'T00:00:00' : '')).toLocaleDateString('pt-BR')}</span>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Modal de Compartilhamento da Ficha de Visitante */}
+      {/* Modal de Compartilhamento */}
       {isShareModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-lg rounded-3xl bg-white shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -401,7 +373,7 @@ export const VisitorCardView: React.FC = () => {
                   <Share2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-black text-slate-900 text-base">Link da Ficha de Visitantes</h3>
+                  <h3 className="font-black text-slate-900 text-base">Link de Captação de Contatos</h3>
                   <p className="text-xs text-slate-500">Outside & Ivales • Ministério Hangout</p>
                 </div>
               </div>

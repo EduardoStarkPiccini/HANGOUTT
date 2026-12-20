@@ -70,8 +70,12 @@ export const SchedulesView: React.FC = () => {
     return match ? match.id : profile.id;
   }, [profile, volunteers]);
 
-  // Seletores de data inteligentes (Mês e Dia com suporte a anos bissextos)
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string>('2027-01');
+  // Seletores de data inteligentes (Mês atual automático e Dia com suporte a anos bissextos)
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() => {
+    const now = new Date();
+    const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    return MONTHS_LIST.some((m) => m.key === key) ? key : '2026-12';
+  });
   const [selectedDay, setSelectedDay] = useState<string>('all');
   const [selectedTeamFilter, setSelectedTeamFilter] = useState<string>(
     isTeamLeader && userTeam ? userTeam : 'all'
@@ -698,7 +702,7 @@ export const SchedulesView: React.FC = () => {
                   <div>
                     <h4 className="font-black text-slate-900 text-sm flex items-center gap-2">
                       <Building2 className="h-4 w-4 text-blue-600" />
-                      <span>Distribuir Voluntários nos 10 Ministérios</span>
+                      <span>Distribuir Voluntários nos 9 Ministérios</span>
                     </h4>
                     <p className="text-[11px] text-slate-500">
                       Mostrando apenas voluntários cadastrados no <strong>{formTeam}</strong>.
@@ -710,7 +714,7 @@ export const SchedulesView: React.FC = () => {
                   </span>
                 </div>
 
-                {/* Abas dos 10 Ministérios */}
+                {/* Abas dos 9 Ministérios */}
                 <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-slate-100">
                   {OFFICIAL_MINISTRIES.map((min) => {
                     const count = (formMinistryAssignments[min.name] || []).length;

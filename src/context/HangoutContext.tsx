@@ -25,6 +25,9 @@ import {
   updateService as apiUpdateService,
   deleteService as apiDeleteService,
   updateServiceStatus as apiUpdateServiceStatus,
+  saveMembersAttendanceOnly as apiSaveMembersAttendanceOnly,
+  saveSingleMinistryCount as apiSaveSingleMinistryCount,
+  saveRemainingServiceData as apiSaveRemainingServiceData,
   createVolunteer as apiCreateVolunteer,
   updateVolunteer as apiUpdateVolunteer,
   deleteVolunteer as apiDeleteVolunteer,
@@ -54,6 +57,9 @@ interface HangoutContextType {
   deleteService: (id: string) => Promise<void>;
   approveService: (id: string, reviewerId?: string) => Promise<void>;
   returnService: (id: string, reason: string, reviewerId?: string) => Promise<void>;
+  saveMembersAttendance: (params: { serviceId?: string; serviceDate: string; servingTeam: string; membersCount: number }) => Promise<void>;
+  saveSingleMinistry: (params: { serviceId?: string; serviceDate: string; servingTeam: string; ministryName: string; count: number }) => Promise<void>;
+  saveRemainingService: (params: { serviceId?: string; serviceDate: string; servingTeam: string; preacherName?: string; totalVisitors: number; decisionsJesus: number; baptismDecisions: number; reconciliations: number; notes?: string }) => Promise<void>;
 
   // Ações de Escalas
   addSchedule: (schedule: Omit<Schedule, 'id' | 'created_at' | 'updated_at'>) => Promise<void>;
@@ -61,7 +67,7 @@ interface HangoutContextType {
   deleteSchedule: (id: string) => Promise<void>;
   
   // Ações de Voluntários
-  addVolunteer: (volunteer: Omit<Volunteer, 'id' | 'created_at' | 'ministries'>, ministryIds?: string[]) => Promise<void>;
+  addVolunteer: (volunteer: Omit<Volunteer, 'id' | 'created_at' | 'ministries'> & { ministries?: string[] }, ministryIds?: string[]) => Promise<void>;
   updateVolunteer: (id: string, updates: Partial<Volunteer>) => Promise<void>;
   deleteVolunteer: (id: string) => Promise<void>;
   
@@ -135,6 +141,15 @@ export function HangoutProvider({ children }: { children: React.ReactNode }) {
     refreshData();
   }, [refreshData]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleVisitorsUpdated = () => {
+      refreshData();
+    };
+    window.addEventListener('hangout-visitors-updated', handleVisitorsUpdated);
+    return () => window.removeEventListener('hangout-visitors-updated', handleVisitorsUpdated);
+  }, [refreshData]);
+
   // Handler: Criar Culto
   const addService = async (service: Omit<Service, 'id' | 'created_at'>) => {
     await apiCreateService(service);
@@ -165,8 +180,47 @@ export function HangoutProvider({ children }: { children: React.ReactNode }) {
     await refreshData();
   };
 
+  // Handler: Salvar apenas Quantidade de Pessoas no Culto (Membros)
+  const saveMembersAttendance = async (params: {
+    serviceId?: string;
+    serviceDate: string;
+    servingTeam: string;
+    membersCount: number;
+  }) => {
+    await apiSaveMembersAttendanceOnly(params);
+    await refreshData();
+  };
+
+  // Handler: Salvar apenas 1 Ministério (Unitário)
+  const saveSingleMinistry = async (params: {
+    serviceId?: string;
+    serviceDate: string;
+    servingTeam: string;
+    ministryName: string;
+    count: number;
+  }) => {
+    await apiSaveSingleMinistryCount(params);
+    await refreshData();
+  };
+
+  // Handler: Salvar Restante dos Dados do Culto
+  const saveRemainingService = async (params: {
+    serviceId?: string;
+    serviceDate: string;
+    servingTeam: string;
+    preacherName?: string;
+    totalVisitors: number;
+    decisionsJesus: number;
+    baptismDecisions: number;
+    reconciliations: number;
+    notes?: string;
+  }) => {
+    await apiSaveRemainingServiceData(params);
+    await refreshData();
+  };
+
   // Handler: Cadastrar Voluntário
-  const addVolunteer = async (volunteer: Omit<Volunteer, 'id' | 'created_at' | 'ministries'>, ministryIds?: string[]) => {
+  const addVolunteer = async (volunteer: Omit<Volunteer, 'id' | 'created_at' | 'ministries'> & { ministries?: string[] }, ministryIds?: string[]) => {
     await apiCreateVolunteer(volunteer, ministryIds);
     await refreshData();
   };
@@ -242,6 +296,9 @@ export function HangoutProvider({ children }: { children: React.ReactNode }) {
       deleteService,
       approveService,
       returnService,
+      saveMembersAttendance,
+      saveSingleMinistry,
+      saveRemainingService,
       addSchedule,
       updateSchedule,
       deleteSchedule,

@@ -20,7 +20,14 @@ export async function GET(req: NextRequest) {
     const type = searchParams.get('type');
     const resourceId = searchParams.get('resourceId');
 
-    let query = supabaseAdmin.from('shared_links').select('*');
+    let query = supabaseAdmin
+      .from('shared_links')
+      .select('*')
+      .not('token', 'like', 'integration_row_%')
+      .not('token', 'like', 'igrupo_%')
+      .not('token', 'like', 'leadership_%')
+      .not('token', 'like', 'ministry_leaders_%')
+      .not('token', 'like', 'dashboard_highlight_%');
 
     if (token) {
       query = query.eq('token', token);
@@ -58,7 +65,12 @@ export async function POST(req: NextRequest) {
     let existingQuery = supabaseAdmin
       .from('shared_links')
       .select('*')
-      .eq('type', type);
+      .eq('type', type)
+      .not('token', 'like', 'integration_row_%')
+      .not('token', 'like', 'igrupo_%')
+      .not('token', 'like', 'leadership_%')
+      .not('token', 'like', 'ministry_leaders_%')
+      .not('token', 'like', 'dashboard_highlight_%');
 
     if (resourceId) {
       existingQuery = existingQuery.eq('resource_id', resourceId);

@@ -9,8 +9,13 @@ import {
   MonthlyMetricItem,
   ServiceStatus
 } from '@/types/hangout';
+import { extractVisitorRegionMeta, mergeVisitorRegionInterests } from '@/lib/visitorRegion';
+import {
+  getCapturedContactCountsForDate,
+  syncServiceMetricsFromContacts,
+} from '@/lib/contactServiceSync';
 
-// 10 Ministérios Oficiais do Hangout
+// 9 Ministérios Oficiais do Hangout
 export const OFFICIAL_MINISTRIES: { name: string; description: string; color: string }[] = [
   { name: 'Hangout', description: 'Recepção, acolhimento, conexão de visitantes e cultura Outside', color: '#2563EB' },
   { name: 'Staff', description: 'Organização de fluxo, suporte operacional e segurança do ambiente', color: '#1D4ED8' },
@@ -21,10 +26,20 @@ export const OFFICIAL_MINISTRIES: { name: string; description: string; color: st
   { name: 'Gestão', description: 'Administração de dados, escalas, métricas e suporte à liderança', color: '#0369A1' },
   { name: 'Profético', description: 'Intercessão, escuta espiritual, oração e acolhimento profético', color: '#B45309' },
   { name: 'Músicos', description: 'Banda, arranjos, instrumentos e excelência no louvor', color: '#BE185D' },
-  { name: 'Ministração', description: 'Liderança de louvor, direcionamento espiritual e voz', color: '#9D174D' },
 ];
 
 export const PERIOD_MONTHS = [
+  { key: '2026-01', label: 'Janeiro de 2026' },
+  { key: '2026-02', label: 'Fevereiro de 2026' },
+  { key: '2026-03', label: 'Março de 2026' },
+  { key: '2026-04', label: 'Abril de 2026' },
+  { key: '2026-05', label: 'Maio de 2026' },
+  { key: '2026-06', label: 'Junho de 2026' },
+  { key: '2026-07', label: 'Julho de 2026' },
+  { key: '2026-08', label: 'Agosto de 2026' },
+  { key: '2026-09', label: 'Setembro de 2026' },
+  { key: '2026-10', label: 'Outubro de 2026' },
+  { key: '2026-11', label: 'Novembro de 2026' },
   { key: '2026-12', label: 'Dezembro de 2026' },
   { key: '2027-01', label: 'Janeiro de 2027' },
   { key: '2027-02', label: 'Fevereiro de 2027' },
@@ -226,13 +241,35 @@ export async function fetchServices(): Promise<Service[]> {
   })) as Service[];
 }
 
+function sanitizeServicePayload(service: Partial<Service>): Record<string, any> {
+  const payload: Record<string, any> = {};
+  if (service.service_date !== undefined) payload.service_date = service.service_date;
+  if (service.service_name !== undefined) payload.service_name = service.service_name;
+  if (service.service_time !== undefined) payload.service_time = service.service_time;
+  if (service.preacher_name !== undefined) payload.preacher_name = service.preacher_name?.trim() || null;
+  if (service.serving_team !== undefined) payload.serving_team = service.serving_team || null;
+  if (service.members_attendance !== undefined) payload.members_attendance = Number(service.members_attendance) || 0;
+  if (service.total_visitors !== undefined) payload.total_visitors = Number(service.total_visitors) || 0;
+  if (service.decisions_jesus !== undefined) payload.decisions_jesus = Number(service.decisions_jesus) || 0;
+  if (service.reconciliations !== undefined) payload.reconciliations = Number(service.reconciliations) || 0;
+  if (service.baptism_decisions !== undefined) payload.baptism_decisions = Number(service.baptism_decisions) || 0;
+  if (service.volunteers_served_count !== undefined) payload.volunteers_served_count = Number(service.volunteers_served_count) || 0;
+  if (service.volunteers_served_ids !== undefined) payload.volunteers_served_ids = service.volunteers_served_ids || [];
+  if (service.ministry_breakdown !== undefined) payload.ministry_breakdown = service.ministry_breakdown || {};
+  if (service.notes !== undefined) payload.notes = service.notes?.trim() || null;
+  if (service.status !== undefined) payload.status = service.status;
+  if (service.submitted_by !== undefined) payload.submitted_by = service.submitted_by || null;
+  if (service.submitted_at !== undefined) payload.submitted_at = service.submitted_at || null;
+  if (service.reviewed_by !== undefined) payload.reviewed_by = service.reviewed_by || null;
+  if (service.reviewed_at !== undefined) payload.reviewed_at = service.reviewed_at || null;
+  if (service.return_reason !== undefined) payload.return_reason = service.return_reason || null;
+  return payload;
+}
+
 export async function createService(service: Omit<Service, 'id' | 'created_at'>): Promise<Service | null> {
-  // Garante total_attendance preenchido como members + visitors para manter integridade
-  const payload: any = {
-    ...service,
-    total_attendance: (service.members_attendance || 0) + (service.total_visitors || 0),
-    volunteers_served_ids: service.volunteers_served_ids || []
-  };
+  const payload = sanitizeServicePayload(service);
+  payload.total_attendance = (Number(service.members_attendance) || 0) + (Number(service.total_visitors) || 0);
+  payload.volunteers_served_ids = service.volunteers_served_ids || [];
 
   const { data, error } = await supabase
     .from('services')
@@ -248,10 +285,12 @@ export async function createService(service: Omit<Service, 'id' | 'created_at'>)
 }
 
 export async function updateService(id: string, updates: Partial<Service>): Promise<Service | null> {
-  const payload: any = { ...updates, updated_at: new Date().toISOString() };
+  const payload = sanitizeServicePayload(updates);
+  payload.updated_at = new Date().toISOString();
+
   if (updates.members_attendance !== undefined || updates.total_visitors !== undefined) {
-    const members = updates.members_attendance ?? 0;
-    const visitors = updates.total_visitors ?? 0;
+    const members = Number(updates.members_attendance ?? 0) || 0;
+    const visitors = Number(updates.total_visitors ?? 0) || 0;
     payload.total_attendance = members + visitors;
   }
 
@@ -311,13 +350,243 @@ export async function updateServiceStatus(
   return true;
 }
 
+function computeTotalVolunteersFromBreakdown(
+  breakdown: Record<string, { count: number; names?: string }> | null | undefined,
+  preacherName?: string | null
+): number {
+  const breakdownSum = Object.entries(breakdown || {}).reduce((acc, [key, entry]) => {
+    if (key === 'Ministração') return acc;
+    return acc + (Number(entry?.count) || 0);
+  }, 0);
+  const preacherExtra = preacherName && preacherName.trim() ? 1 : 0;
+  return breakdownSum + preacherExtra;
+}
+
+async function findTargetServiceRow(params: {
+  serviceId?: string;
+  serviceDate: string;
+  servingTeam?: string;
+}): Promise<any | null> {
+  if (params.serviceId) {
+    const { data } = await supabase
+      .from('services')
+      .select('*')
+      .eq('id', params.serviceId)
+      .maybeSingle();
+    if (data) return data;
+  }
+
+  const { data: onDate } = await supabase
+    .from('services')
+    .select('*')
+    .eq('service_date', params.serviceDate)
+    .order('created_at', { ascending: false });
+
+  if (!onDate || onDate.length === 0) return null;
+  if (params.servingTeam) {
+    const exactTeam = onDate.find((s: any) => s.serving_team === params.servingTeam);
+    if (exactTeam) return exactTeam;
+  }
+  return onDate[0];
+}
+
+export async function saveMembersAttendanceOnly(params: {
+  serviceId?: string;
+  serviceDate: string;
+  servingTeam: string;
+  membersCount: number;
+}): Promise<Service | null> {
+  const membersCount = Math.max(0, Math.floor(Number(params.membersCount) || 0));
+  const existing = await findTargetServiceRow(params);
+
+  if (existing) {
+    const visitors = Number(existing.total_visitors) || 0;
+    const { data, error } = await supabase
+      .from('services')
+      .update({
+        members_attendance: membersCount,
+        total_attendance: membersCount + visitors,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', existing.id)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data as Service;
+  }
+
+  const captured = await getCapturedContactCountsForDate(supabase, params.serviceDate);
+  const { data, error } = await supabase
+    .from('services')
+    .insert([
+      {
+        service_date: params.serviceDate,
+        service_name: `Culto • ${params.servingTeam || 'Time 1'}`,
+        service_time: '19:30',
+        serving_team: params.servingTeam || 'Time 1',
+        members_attendance: membersCount,
+        total_visitors: captured.visitors,
+        decisions_jesus: captured.decisions_jesus,
+        baptism_decisions: captured.baptism_decisions,
+        reconciliations: captured.reconciliations,
+        total_attendance: membersCount + captured.visitors,
+        volunteers_served_count: 0,
+        volunteers_served_ids: [],
+        ministry_breakdown: {},
+        status: 'approved',
+      },
+    ])
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data as Service;
+}
+
+export async function saveSingleMinistryCount(params: {
+  serviceId?: string;
+  serviceDate: string;
+  servingTeam: string;
+  ministryName: string;
+  count: number;
+}): Promise<Service | null> {
+  const cleanCount = Math.max(0, Math.floor(Number(params.count) || 0));
+  const existing = await findTargetServiceRow(params);
+
+  if (existing) {
+    const nextBreakdown = {
+      ...(existing.ministry_breakdown || {}),
+      [params.ministryName]: { count: cleanCount, names: '' },
+    };
+    const totalVolunteers = computeTotalVolunteersFromBreakdown(nextBreakdown, existing.preacher_name);
+
+    const { data, error } = await supabase
+      .from('services')
+      .update({
+        ministry_breakdown: nextBreakdown,
+        volunteers_served_count: totalVolunteers,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', existing.id)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data as Service;
+  }
+
+  const captured = await getCapturedContactCountsForDate(supabase, params.serviceDate);
+  const nextBreakdown = {
+    [params.ministryName]: { count: cleanCount, names: '' },
+  };
+  const { data, error } = await supabase
+    .from('services')
+    .insert([
+      {
+        service_date: params.serviceDate,
+        service_name: `Culto • ${params.servingTeam || 'Time 1'}`,
+        service_time: '19:30',
+        serving_team: params.servingTeam || 'Time 1',
+        members_attendance: 0,
+        total_visitors: captured.visitors,
+        decisions_jesus: captured.decisions_jesus,
+        baptism_decisions: captured.baptism_decisions,
+        reconciliations: captured.reconciliations,
+        total_attendance: captured.visitors,
+        volunteers_served_count: cleanCount,
+        volunteers_served_ids: [],
+        ministry_breakdown: nextBreakdown,
+        status: 'approved',
+      },
+    ])
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data as Service;
+}
+
+export async function saveRemainingServiceData(params: {
+  serviceId?: string;
+  serviceDate: string;
+  servingTeam: string;
+  preacherName?: string;
+  totalVisitors: number;
+  decisionsJesus: number;
+  baptismDecisions: number;
+  reconciliations: number;
+  notes?: string;
+}): Promise<Service | null> {
+  const existing = await findTargetServiceRow(params);
+  const visitors = Math.max(0, Math.floor(Number(params.totalVisitors) || 0));
+  const decisions = Math.max(0, Math.floor(Number(params.decisionsJesus) || 0));
+  const baptisms = Math.max(0, Math.floor(Number(params.baptismDecisions) || 0));
+  const reconciliations = Math.max(0, Math.floor(Number(params.reconciliations) || 0));
+  const cleanPreacher = params.preacherName?.trim() || null;
+  const cleanNotes = params.notes?.trim() || null;
+
+  if (existing) {
+    const members = Number(existing.members_attendance) || 0;
+    const totalVolunteers = computeTotalVolunteersFromBreakdown(existing.ministry_breakdown, cleanPreacher);
+    const { data, error } = await supabase
+      .from('services')
+      .update({
+        preacher_name: cleanPreacher,
+        total_visitors: visitors,
+        decisions_jesus: decisions,
+        baptism_decisions: baptisms,
+        reconciliations,
+        notes: cleanNotes,
+        total_attendance: members + visitors,
+        volunteers_served_count: totalVolunteers,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', existing.id)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data as Service;
+  }
+
+  const { data, error } = await supabase
+    .from('services')
+    .insert([
+      {
+        service_date: params.serviceDate,
+        service_name: `Culto • ${params.servingTeam || 'Time 1'}`,
+        service_time: '19:30',
+        serving_team: params.servingTeam || 'Time 1',
+        preacher_name: cleanPreacher,
+        members_attendance: 0,
+        total_visitors: visitors,
+        decisions_jesus: decisions,
+        baptism_decisions: baptisms,
+        reconciliations,
+        notes: cleanNotes,
+        total_attendance: visitors,
+        volunteers_served_count: cleanPreacher ? 1 : 0,
+        volunteers_served_ids: [],
+        ministry_breakdown: {},
+        status: 'approved',
+      },
+    ])
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data as Service;
+}
+
 // ==========================================
-// 3. MINISTÉRIOS (10 OFICIAIS)
+// 3. MINISTÉRIOS (9 OFICIAIS)
 // ==========================================
 export async function fetchMinistries(): Promise<Ministry[]> {
   const { data, error } = await supabase
     .from('ministries')
     .select('*')
+    .neq('name', 'Ministração')
     .order('name');
 
   if (error || !data || data.length === 0) {
@@ -357,6 +626,7 @@ export async function createMinistry(name: string, description?: string, color_h
 // 4. VOLUNTÁRIOS
 // ==========================================
 export async function fetchVolunteers(): Promise<Volunteer[]> {
+  const { normalizePersonName, parseMinistryList } = await import('@/lib/ministryUtils');
   const { data, error } = await supabase
     .from('volunteers')
     .select(`
@@ -367,41 +637,67 @@ export async function fetchVolunteers(): Promise<Volunteer[]> {
     `)
     .order('full_name');
 
-  if (error) {
-    const { data: raw } = await supabase.from('volunteers').select('*').order('full_name');
-    return (raw || []).map((v: any) => ({ 
-      ...v, 
-      ministries: v.ministry ? [v.ministry] : (v.ministries || []) 
-    }));
-  }
-
-  return (data || []).map((v: any) => {
-    const relMinistries = v.volunteer_ministries?.map((vm: any) => vm.ministry?.name).filter(Boolean) || [];
-    const directMinistry = v.ministry ? [v.ministry] : [];
-    const combined = Array.from(new Set([...relMinistries, ...directMinistry, ...(v.ministries || [])]));
+  const hydrate = (v: any): Volunteer => {
+    const relMinistries =
+      v.volunteer_ministries?.map((vm: any) => vm.ministry?.name).filter(Boolean) || [];
+    const merged = parseMinistryList([
+      ...(Array.isArray(v.ministries) ? v.ministries : []),
+      ...(v.ministry ? [v.ministry] : []),
+      ...relMinistries,
+    ]);
+    const finalMinistries = merged.length > 0 ? merged : ['Hangout'];
     return {
       ...v,
-      ministry: v.ministry || combined[0] || 'Hangout',
-      ministries: combined.length > 0 ? combined : [v.ministry || 'Hangout']
+      ministry: finalMinistries[0],
+      ministries: finalMinistries,
     };
-  });
+  };
+
+  if (error) {
+    const { data: raw } = await supabase.from('volunteers').select('*').order('full_name');
+    return (raw || []).map(hydrate);
+  }
+
+  // Deduplica visualmente caso existam registros legados idênticos? Não exclui dados existentes; preserva todos ordenados
+  void normalizePersonName;
+  return (data || []).map(hydrate);
 }
 
 export async function createVolunteer(
-  volunteer: Omit<Volunteer, 'id' | 'created_at' | 'ministries'>, 
+  volunteer: Omit<Volunteer, 'id' | 'created_at' | 'ministries'> & { ministries?: string[] }, 
   ministryIds?: string[]
 ): Promise<Volunteer | null> {
-  const chosenTeam = volunteer.team && volunteer.team !== 'Sem time' && volunteer.team.trim() !== '' 
-    ? volunteer.team.trim() 
-    : null;
+  const { normalizePersonName, parseMinistryList } = await import('@/lib/ministryUtils');
+  const cleanName = volunteer.full_name.trim();
+  const normalizedTarget = normalizePersonName(cleanName);
 
-  const payload: any = {
-    full_name: volunteer.full_name.trim(),
+  // Evitar cadastros duplicados da mesma pessoa
+  const { data: existingRows } = await supabase
+    .from('volunteers')
+    .select('id, full_name');
+
+  const duplicate = (existingRows || []).find(
+    (row: any) => normalizePersonName(row.full_name) === normalizedTarget
+  );
+  if (duplicate) {
+    throw new Error(
+      `Já existe um voluntário cadastrado com o nome "${duplicate.full_name}". Edite o cadastro existente para vincular mais ministérios.`
+    );
+  }
+
+  const chosenList = parseMinistryList([
+    ...(Array.isArray(volunteer.ministries) ? volunteer.ministries : []),
+    ...(volunteer.ministry ? [volunteer.ministry] : []),
+  ]);
+  const finalMinistries = chosenList.length > 0 ? chosenList : ['Hangout'];
+
+  const payload: Record<string, any> = {
+    full_name: cleanName,
     phone: volunteer.phone?.trim() || null,
     email: volunteer.email?.trim() || null,
-    team: chosenTeam,
-    ministry: volunteer.ministry || 'Hangout',
-    ministries: volunteer.ministry ? [volunteer.ministry] : ['Hangout'],
+    team: null,
+    ministry: finalMinistries[0],
+    ministries: finalMinistries,
     status: volunteer.status || 'active',
     notes: volunteer.notes || null
   };
@@ -425,20 +721,53 @@ export async function createVolunteer(
     await supabase.from('volunteer_ministries').insert(records);
   }
 
-  return data as Volunteer;
+  return {
+    ...data,
+    ministry: finalMinistries[0],
+    ministries: finalMinistries,
+  } as Volunteer;
 }
 
 export async function updateVolunteer(id: string, updates: Partial<Volunteer>): Promise<Volunteer | null> {
-  const payload: any = {
-    ...updates,
+  const { normalizePersonName, parseMinistryList } = await import('@/lib/ministryUtils');
+  const payload: Record<string, any> = {
     updated_at: new Date().toISOString()
   };
 
-  if ('team' in updates) {
-    payload.team = updates.team && updates.team !== 'Sem time' && updates.team.trim() !== ''
-      ? updates.team.trim()
-      : null;
+  if (updates.full_name !== undefined) {
+    const cleanName = updates.full_name.trim();
+    const normalizedTarget = normalizePersonName(cleanName);
+
+    const { data: existingRows } = await supabase
+      .from('volunteers')
+      .select('id, full_name');
+
+    const duplicate = (existingRows || []).find(
+      (row: any) => row.id !== id && normalizePersonName(row.full_name) === normalizedTarget
+    );
+    if (duplicate) {
+      throw new Error(
+        `Já existe outro voluntário cadastrado com o nome "${duplicate.full_name}".`
+      );
+    }
+
+    payload.full_name = cleanName;
   }
+  if ('phone' in updates) payload.phone = updates.phone?.trim() || null;
+  if ('email' in updates) payload.email = updates.email?.trim() || null;
+
+  if ('ministries' in updates || 'ministry' in updates) {
+    const mergedList = parseMinistryList([
+      ...(Array.isArray(updates.ministries) ? updates.ministries : []),
+      ...(updates.ministry ? [updates.ministry] : []),
+    ]);
+    const finalMinistries = mergedList.length > 0 ? mergedList : ['Hangout'];
+    payload.ministry = finalMinistries[0];
+    payload.ministries = finalMinistries;
+  }
+  if ('status' in updates) payload.status = updates.status || 'active';
+  if ('notes' in updates) payload.notes = updates.notes?.trim() || null;
+  if ('team' in updates) payload.team = null;
 
   const { data, error } = await supabase
     .from('volunteers')
@@ -451,7 +780,16 @@ export async function updateVolunteer(id: string, updates: Partial<Volunteer>): 
     console.error('Erro ao atualizar voluntário:', error);
     throw error;
   }
-  return data as Volunteer;
+
+  if ('ministries' in updates || 'ministry' in updates) {
+    await supabase.from('volunteer_ministries').delete().eq('volunteer_id', id);
+  }
+
+  return {
+    ...data,
+    ministry: data.ministry || (Array.isArray(data.ministries) ? data.ministries[0] : 'Hangout'),
+    ministries: parseMinistryList(data.ministries || data.ministry || ['Hangout']),
+  } as Volunteer;
 }
 
 export async function deleteVolunteer(id: string): Promise<boolean> {
@@ -470,7 +808,7 @@ export async function deleteVolunteer(id: string): Promise<boolean> {
 }
 
 // ==========================================
-// 5. ABA DE VISITANTES
+// 5. ABA DE CAPTAÇÃO DE CONTATOS (EX-VISITANTES)
 // ==========================================
 export async function fetchVisitors(includeArchived = false): Promise<ServiceVisitor[]> {
   let query = supabase
@@ -485,32 +823,49 @@ export async function fetchVisitors(includeArchived = false): Promise<ServiceVis
 
   const { data, error } = await query;
   if (error) {
-    console.error('Erro ao buscar visitantes:', error);
+    console.error('Erro ao buscar contatos:', error);
     return [];
   }
 
-  return (data || []).map((v: any) => ({
-    ...v,
-    contacted_by_integration: Boolean(v.contacted_by_integration),
-    participated_igrupo: Boolean(v.participated_igrupo),
-    participated_outblend: Boolean(v.participated_outblend),
-    is_archived: Boolean(v.is_archived)
-  })) as ServiceVisitor[];
+  return (data || []).map((v: any) => {
+    const meta = extractVisitorRegionMeta(v);
+    return {
+      ...v,
+      city: meta.city,
+      contact_type: meta.contact_type,
+      igrupo_contacted: meta.igrupo_contacted,
+      igrupo_contacted_at: meta.igrupo_contacted_at,
+      igrupo_contacted_by: meta.igrupo_contacted_by,
+      igrupo_contacted_group_id: meta.igrupo_contacted_group_id,
+      contacted_by_integration: Boolean(v.contacted_by_integration) || meta.igrupo_contacted,
+      participated_igrupo: Boolean(v.participated_igrupo),
+      participated_outblend: Boolean(v.participated_outblend),
+      is_archived: Boolean(v.is_archived)
+    };
+  }) as ServiceVisitor[];
 }
 
 export async function createVisitor(visitor: Omit<ServiceVisitor, 'id' | 'created_at'>): Promise<ServiceVisitor | null> {
-  const payload: any = {
+  const interests = mergeVisitorRegionInterests(visitor.interests, {
+    city: visitor.city || null,
+    contact_type: visitor.contact_type || 'visitante',
+    igrupo_contacted: visitor.igrupo_contacted,
+    igrupo_contacted_at: visitor.igrupo_contacted_at,
+    igrupo_contacted_by: visitor.igrupo_contacted_by,
+    igrupo_contacted_group_id: visitor.igrupo_contacted_group_id,
+  });
+
+  const payload: Record<string, any> = {
     full_name: visitor.full_name.trim(),
     phone: visitor.phone?.trim() || null,
+    age: visitor.age ? Number(visitor.age) : null,
+    neighborhood: visitor.neighborhood?.trim() || null,
+    interests: interests.length > 0 ? interests : null,
     visit_date: visitor.visit_date || new Date().toISOString().split('T')[0],
     contact_volunteer_name: visitor.contact_volunteer_name?.trim() || null,
     notes: visitor.notes?.trim() || null,
     accompanied: Boolean(visitor.accompanied),
-    age: visitor.age ? Number(visitor.age) : null,
     service_id: visitor.service_id || null,
-    contacted_by_integration: Boolean(visitor.contacted_by_integration),
-    participated_igrupo: Boolean(visitor.participated_igrupo),
-    participated_outblend: Boolean(visitor.participated_outblend),
     is_archived: false
   };
 
@@ -521,28 +876,123 @@ export async function createVisitor(visitor: Omit<ServiceVisitor, 'id' | 'create
     .single();
 
   if (error) {
-    console.error('Erro ao cadastrar visitante:', error);
+    console.error('Erro ao cadastrar contato:', error);
     throw error;
   }
-  return data as ServiceVisitor;
+  const meta = extractVisitorRegionMeta(data);
+
+  // Contabiliza automaticamente no culto correspondente àquela data
+  try {
+    await syncServiceMetricsFromContacts(supabase, data.visit_date, data.service_id);
+  } catch (syncCountErr) {
+    console.warn('Aviso ao atualizar contagem automática do culto:', syncCountErr);
+  }
+
+  // Envia o contato recém-cadastrado direto para a aba da Integração (sem marcação)
+  if (typeof window !== 'undefined') {
+    try {
+      await fetch('/api/integration/sheet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          visitorId: data.id,
+          name: data.full_name,
+          phone: data.phone || '',
+          city: meta.city || '',
+          neighborhood: data.neighborhood || '',
+          visitDate: data.visit_date,
+          status: 'pendente',
+        }),
+      });
+    } catch (syncErr) {
+      console.warn('Aviso ao sincronizar contato com Integração:', syncErr);
+    }
+  }
+
+  return { ...data, ...meta } as ServiceVisitor;
 }
 
 export async function updateVisitor(id: string, updates: Partial<ServiceVisitor>): Promise<ServiceVisitor | null> {
+  const { data: currentRow } = await supabase
+    .from('service_visitors')
+    .select('interests, visit_date, service_id')
+    .eq('id', id)
+    .maybeSingle();
+
+  const payload: Record<string, any> = {};
+  if (updates.full_name !== undefined) payload.full_name = updates.full_name.trim();
+  if ('phone' in updates) payload.phone = updates.phone?.trim() || null;
+  if ('age' in updates) payload.age = updates.age ? Number(updates.age) : null;
+  if ('neighborhood' in updates) payload.neighborhood = updates.neighborhood?.trim() || null;
+  if ('visit_date' in updates) payload.visit_date = updates.visit_date || null;
+  if ('contact_volunteer_name' in updates) payload.contact_volunteer_name = updates.contact_volunteer_name?.trim() || null;
+  if ('notes' in updates) payload.notes = updates.notes?.trim() || null;
+  if ('accompanied' in updates) payload.accompanied = Boolean(updates.accompanied);
+  if ('service_id' in updates) payload.service_id = updates.service_id || null;
+  if ('is_archived' in updates) payload.is_archived = Boolean(updates.is_archived);
+
+  if (
+    'city' in updates ||
+    'contact_type' in updates ||
+    'igrupo_contacted' in updates ||
+    'igrupo_contacted_at' in updates ||
+    'igrupo_contacted_by' in updates ||
+    'igrupo_contacted_group_id' in updates ||
+    'interests' in updates
+  ) {
+    payload.interests = mergeVisitorRegionInterests(updates.interests ?? currentRow?.interests, {
+      city: 'city' in updates ? updates.city || null : undefined,
+      contact_type: 'contact_type' in updates ? updates.contact_type : undefined,
+      igrupo_contacted: updates.igrupo_contacted,
+      igrupo_contacted_at: updates.igrupo_contacted_at,
+      igrupo_contacted_by: updates.igrupo_contacted_by,
+      igrupo_contacted_group_id: updates.igrupo_contacted_group_id,
+    });
+    if (updates.igrupo_contacted !== undefined) {
+      payload.contacted_by_integration = Boolean(updates.igrupo_contacted);
+    }
+  }
+
   const { data, error } = await supabase
     .from('service_visitors')
-    .update(updates)
+    .update(payload)
     .eq('id', id)
     .select()
     .single();
 
   if (error) {
-    console.error('Erro ao atualizar visitante:', error);
+    console.error('Erro ao atualizar contato:', error);
     throw error;
   }
-  return data as ServiceVisitor;
+
+  // Sincroniza contagem do culto da data anterior (se mudou) e da data atual
+  try {
+    if (currentRow?.visit_date && currentRow.visit_date !== data.visit_date) {
+      await syncServiceMetricsFromContacts(supabase, currentRow.visit_date, currentRow.service_id);
+    }
+    if (
+      'contact_type' in updates ||
+      'visit_date' in updates ||
+      'is_archived' in updates ||
+      'service_id' in updates
+    ) {
+      await syncServiceMetricsFromContacts(supabase, data.visit_date, data.service_id);
+    }
+  } catch (syncCountErr) {
+    console.warn('Aviso ao sincronizar contagem após edição de contato:', syncCountErr);
+  }
+
+  const meta = extractVisitorRegionMeta(data);
+  return { ...data, ...meta } as ServiceVisitor;
 }
 
 export async function archiveVisitor(id: string, isArchived: boolean): Promise<boolean> {
+  const { data: currentRow } = await supabase
+    .from('service_visitors')
+    .select('visit_date, service_id')
+    .eq('id', id)
+    .maybeSingle();
+
   const { error } = await supabase
     .from('service_visitors')
     .update({
@@ -552,22 +1002,46 @@ export async function archiveVisitor(id: string, isArchived: boolean): Promise<b
     .eq('id', id);
 
   if (error) {
-    console.error('Erro ao arquivar/restaurar visitante:', error);
+    console.error('Erro ao arquivar/restaurar contato:', error);
     throw error;
   }
+
+  if (currentRow?.visit_date) {
+    try {
+      await syncServiceMetricsFromContacts(supabase, currentRow.visit_date, currentRow.service_id);
+    } catch (syncCountErr) {
+      console.warn('Aviso ao sincronizar contagem após arquivamento:', syncCountErr);
+    }
+  }
+
   return true;
 }
 
 export async function deleteVisitor(id: string): Promise<boolean> {
+  const { data: currentRow } = await supabase
+    .from('service_visitors')
+    .select('visit_date, service_id')
+    .eq('id', id)
+    .maybeSingle();
+
   const { error } = await supabase
     .from('service_visitors')
     .delete()
     .eq('id', id);
 
   if (error) {
-    console.error('Erro ao excluir visitante:', error);
+    console.error('Erro ao excluir contato:', error);
     throw error;
   }
+
+  if (currentRow?.visit_date) {
+    try {
+      await syncServiceMetricsFromContacts(supabase, currentRow.visit_date, currentRow.service_id);
+    } catch (syncCountErr) {
+      console.warn('Aviso ao sincronizar contagem após exclusão:', syncCountErr);
+    }
+  }
+
   return true;
 }
 

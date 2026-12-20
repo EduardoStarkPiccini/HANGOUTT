@@ -56,7 +56,16 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const roleLabel = profile.role === 'lider_time' ? 'Líder de Time' : profile.role === 'lider_base' ? 'Líder Base' : 'Voluntário';
+    const roleLabel =
+      profile.role === 'lider_time'
+        ? 'Líder de Time'
+        : profile.role === 'lider_ministerio'
+        ? `Líder de Ministério${profile.ministry ? ` (${profile.ministry})` : ''}`
+        : profile.role === 'conselho'
+        ? 'Conselho'
+        : profile.role === 'lider_base'
+        ? 'Pastores'
+        : 'Voluntário';
 
     if (newStatus === 'approved') {
       return new NextResponse(

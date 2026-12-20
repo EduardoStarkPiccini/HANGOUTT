@@ -17,30 +17,40 @@ function generateInternalEmail(fullName: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const { fullName, password, role, team, ministry, email } = await req.json();
+    const { fullName, password, role, team, ministry } = await req.json();
 
     if (!fullName || !password) {
       return NextResponse.json({ error: 'Nome e senha são obrigatórios.' }, { status: 400 });
     }
 
     const trimmedName = fullName.trim();
-    const cleanEmail = email?.trim().toLowerCase() || generateInternalEmail(trimmedName);
+    const cleanEmail = generateInternalEmail(trimmedName);
     const chosenRole = role || 'lider_time';
 
-    // Regra dos Últimos Ajustes: Somente Líder Base e Líder de Time são permitidos no cadastro
-    if (chosenRole !== 'lider_base' && chosenRole !== 'lider_time') {
+    // Regra de Cadastro Público: Somente Líder de Ministério, Conselho e Líder de Time
+    if (chosenRole !== 'lider_ministerio' && chosenRole !== 'conselho' && chosenRole !== 'lider_time') {
       return NextResponse.json({ 
-        error: 'Apenas cadastros de Líder Base e Líder de Time são permitidos. Voluntários são cadastrados diretamente pelo Líder Base na gestão de voluntários.' 
+        error: 'Apenas cadastros de Líder de Ministério, Conselho e Líder de Time são permitidos no cadastro comum.' 
       }, { status: 400 });
     }
 
-    const chosenTeam = chosenRole === 'lider_base' 
-      ? 'Liderança Base' 
-      : (team || 'Time 1');
+    const chosenTeam =
+      chosenRole === 'lider_ministerio'
+        ? 'Geral'
+        : chosenRole === 'conselho'
+        ? 'Conselho'
+        : (team || 'Time 1');
+
+    const { parseMinistryList } = await import('@/lib/ministryUtils');
+    const chosenMinistryList = chosenRole === 'lider_ministerio'
+      ? parseMinistryList(ministry || 'Hangout')
+      : [];
+    const chosenMinistry = chosenRole === 'lider_ministerio'
+      ? (chosenMinistryList.length > 0 ? chosenMinistryList.join(', ') : 'Hangout')
+      : null;
 
     // Regras de Aprovação:
-    // Cada Líder Base agora cria sua própria senha e fica com status 'pending' para aprovação,
-    // com exceção de Eduardo Piccini que já possui acesso direto ativo.
+    // Cada novo cadastro fica com status 'pending' para aprovação pelo Líder Base.
     const isEduardo = trimmedName.toLowerCase().includes('eduardo') && trimmedName.toLowerCase().includes('piccini');
     const status = isEduardo ? 'approved' : 'pending';
 
@@ -56,7 +66,7 @@ export async function POST(req: NextRequest) {
         full_name: trimmedName,
         role: chosenRole,
         team: chosenTeam,
-        ministry: ministry || null,
+        ministry: chosenMinistry,
         status
       }
     });
@@ -85,7 +95,7 @@ export async function POST(req: NextRequest) {
               full_name: trimmedName, 
               role: chosenRole, 
               team: chosenTeam, 
-              ministry: ministry || null,
+              ministry: chosenMinistry,
               status: finalStatus 
             }
           });
@@ -112,7 +122,7 @@ export async function POST(req: NextRequest) {
         email: cleanEmail,
         role: chosenRole,
         team: chosenTeam,
-        ministry: ministry || null,
+        ministry: chosenMinistry,
         status,
         is_active: true,
         updated_at: new Date().toISOString()
@@ -149,7 +159,7 @@ export async function POST(req: NextRequest) {
       userId,
       message: status === 'approved' 
         ? 'Cadastro ativado com sucesso!' 
-        : 'Cadastro realizado com sucesso! Aguarde a aprovação do Líder Base.'
+        : 'Cadastro realizado com sucesso! Aguarde a aprovação dos Pastores.'
     });
   } catch (err: any) {
     console.error('Erro inesperado na rota de cadastro:', err);

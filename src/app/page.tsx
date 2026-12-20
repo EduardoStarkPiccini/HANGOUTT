@@ -16,6 +16,8 @@ import { VisitorsView } from '@/components/views/VisitorsView';
 import { VolunteersView } from '@/components/views/VolunteersView';
 import { IntegrationView } from '@/components/views/IntegrationView';
 import { UserAdminView } from '@/components/views/UserAdminView';
+import { IGroupsView } from '@/components/views/IGroupsView';
+import { LeadershipTreeView } from '@/components/views/LeadershipTreeView';
 
 import { Flame, Loader2 } from 'lucide-react';
 
@@ -28,9 +30,13 @@ function DashboardContent() {
   useEffect(() => {
     if (!profile) return;
 
-    // Líder de Time e Voluntário: acesso SOMENTE a Dados do Culto e Ficha de Visitantes
-    if (profile.role === 'volunteer' || profile.role === 'lider_time') {
+    if (profile.role === 'volunteer') {
       const allowedTabs: HangoutPageKey[] = ['services', 'visitors', 'visitor_card'];
+      if (!allowedTabs.includes(activeTab)) {
+        setActiveTab('services');
+      }
+    } else if (profile.role === 'lider_time') {
+      const allowedTabs: HangoutPageKey[] = ['services', 'visitors', 'visitor_card', 'volunteers', 'ministries'];
       if (!allowedTabs.includes(activeTab)) {
         setActiveTab('services');
       }
@@ -40,11 +46,11 @@ function DashboardContent() {
   // 1. Tela de Carregamento
   if (isLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#071324] text-white">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] text-slate-900 dark:bg-[#071324] dark:text-white">
         <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-blue-700 to-blue-500 shadow-xl shadow-blue-600/40">
           <Flame className="h-8 w-8 text-white animate-pulse" />
         </div>
-        <div className="mt-4 flex items-center gap-2 text-xs font-bold text-blue-300">
+        <div className="mt-4 flex items-center gap-2 text-xs font-bold text-blue-600 dark:text-blue-300">
           <Loader2 className="h-4 w-4 animate-spin" />
           <span>Carregando Hangout Dashboard...</span>
         </div>
@@ -59,7 +65,7 @@ function DashboardContent() {
 
   // 3. Autenticado e Aprovado -> Painel Principal
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC]">
+    <div className="flex min-h-screen bg-[#F8FAFC] text-slate-900 transition-colors dark:bg-[#070B14] dark:text-slate-100">
       {/* Sidebar Desktop e Mobile */}
       <Sidebar 
         isOpen={isSidebarOpen} 
@@ -73,12 +79,14 @@ function DashboardContent() {
         />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          {activeTab === 'dashboard' && profile?.role === 'lider_base' && <DashboardView />}
+          {activeTab === 'dashboard' && (profile?.role === 'lider_base' || profile?.role === 'conselho' || profile?.role === 'lider_ministerio') && <DashboardView />}
           {activeTab === 'services' && <ServicesView />}
           {(activeTab === 'visitors' || activeTab === 'visitor_card') && <VisitorsView />}
-          {(activeTab === 'volunteers' || activeTab === 'ministries') && (profile?.role === 'lider_base' || profile?.role === 'lider_time') && <VolunteersView />}
-          {activeTab === 'integration' && profile?.role === 'lider_base' && <IntegrationView />}
-          {activeTab === 'user_admin' && profile?.role === 'lider_base' && <UserAdminView />}
+          {activeTab === 'igrupos' && profile?.role !== 'lider_time' && profile?.role !== 'volunteer' && <IGroupsView />}
+          {(activeTab === 'volunteers' || activeTab === 'ministries') && (profile?.role === 'lider_base' || profile?.role === 'conselho' || profile?.role === 'lider_time' || profile?.role === 'lider_ministerio') && <VolunteersView />}
+          {activeTab === 'leadership_tree' && (profile?.role === 'lider_base' || profile?.role === 'conselho' || profile?.role === 'lider_ministerio') && <LeadershipTreeView />}
+          {activeTab === 'integration' && (profile?.role === 'lider_base' || profile?.role === 'conselho' || profile?.role === 'lider_ministerio') && <IntegrationView />}
+          {activeTab === 'user_admin' && (profile?.role === 'lider_base' || profile?.role === 'conselho' || profile?.role === 'lider_ministerio') && <UserAdminView />}
         </main>
 
         {/* Navegação Mobile Inferior com Ficha Central */}

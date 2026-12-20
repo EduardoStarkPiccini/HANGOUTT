@@ -8,16 +8,14 @@ import {
   LayoutDashboard,
   Calendar,
   ClipboardList,
-  Building2,
   Users,
-  BarChart3,
-  CheckSquare,
   X,
-  Flame,
   ShieldCheck,
   LogOut,
   Sparkles,
-  Share2
+  Share2,
+  MapPin,
+  GitFork
 } from 'lucide-react';
 
 interface NavItem {
@@ -33,39 +31,52 @@ const ALL_NAV_ITEMS: NavItem[] = [
     key: 'dashboard', 
     label: 'Dashboard Geral', 
     icon: LayoutDashboard,
-    allowedRoles: ['lider_base']
+    allowedRoles: ['lider_base', 'conselho', 'lider_ministerio']
   },
   { 
     key: 'services', 
     label: 'Dados de Cultos', 
     icon: Calendar,
-    allowedRoles: ['lider_base', 'lider_time', 'volunteer']
+    allowedRoles: ['lider_base', 'conselho', 'lider_time', 'lider_ministerio', 'volunteer']
   },
   { 
     key: 'visitors', 
-    label: 'Visitantes', 
+    label: 'Captação de Contatos', 
     icon: ClipboardList, 
-    badge: 'Contatos',
-    allowedRoles: ['lider_base', 'lider_time', 'volunteer']
+    badge: 'Culto',
+    allowedRoles: ['lider_base', 'conselho', 'lider_time', 'lider_ministerio', 'volunteer']
+  },
+  { 
+    key: 'igrupos', 
+    label: 'iGrupos', 
+    icon: MapPin,
+    badge: 'Cidades',
+    allowedRoles: ['lider_base', 'conselho', 'lider_ministerio']
   },
   { 
     key: 'volunteers', 
     label: 'Voluntários', 
     icon: Users,
-    allowedRoles: ['lider_base', 'lider_time']
+    allowedRoles: ['lider_base', 'conselho', 'lider_time', 'lider_ministerio']
+  },
+  { 
+    key: 'leadership_tree', 
+    label: 'Estrutura de Liderança', 
+    icon: GitFork,
+    allowedRoles: ['lider_base', 'conselho', 'lider_ministerio']
   },
   { 
     key: 'integration', 
     label: 'Integração', 
     icon: Sparkles,
-    allowedRoles: ['lider_base']
+    allowedRoles: ['lider_base', 'conselho', 'lider_ministerio']
   },
   { 
     key: 'user_admin', 
     label: 'Painel de Liderança', 
     icon: ShieldCheck, 
     badge: 'Base',
-    allowedRoles: ['lider_base']
+    allowedRoles: ['lider_base', 'conselho', 'lider_ministerio']
   },
 ];
 
@@ -90,10 +101,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   };
 
   const [copiedVolLink, setCopiedVolLink] = useState(false);
+  const [copiedIGroupLink, setCopiedIGroupLink] = useState(false);
 
   const roleBadgeText = 
     userRole === 'lider_base' 
-      ? '👑 Líder Base' 
+      ? '👑 Pastores' 
+      : userRole === 'conselho'
+      ? '🤝 Conselho'
       : userRole === 'lider_time' 
       ? `⚡ Líder • ${profile?.team || 'Time'}` 
       : userRole === 'lider_ministerio'
@@ -178,28 +192,52 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           })}
         </nav>
 
-        {/* Acesso Rápido ao Link de Voluntários para Líder Base e Líder de Time */}
-        {(userRole === 'lider_base' || userRole === 'lider_time') && (
-          <div className="px-4 pb-2">
-            <button
-              onClick={() => {
-                if (typeof window !== 'undefined') {
-                  navigator.clipboard.writeText(`${window.location.origin}/voluntario`);
-                  setCopiedVolLink(true);
-                  setTimeout(() => setCopiedVolLink(false), 2500);
-                }
-              }}
-              className="flex w-full items-center justify-between rounded-xl bg-white/5 border border-white/10 px-3.5 py-2.5 text-xs font-semibold text-blue-200 hover:bg-white/10 hover:text-white transition-all group"
-              title="Copiar link do portal de voluntários (/voluntario) para enviar no grupo"
-            >
-              <div className="flex items-center gap-2">
-                <Share2 className="h-4 w-4 text-blue-400 group-hover:scale-110 transition-transform" />
-                <span>Link Voluntários</span>
-              </div>
-              <span className="text-[10px] font-bold text-blue-400">
-                {copiedVolLink ? '✓ Copiado!' : 'Copiar'}
-              </span>
-            </button>
+        {/* Acesso Rápido aos Links Públicos (Voluntários e iGrupos) */}
+        {(userRole === 'lider_base' || userRole === 'conselho' || userRole === 'lider_time' || userRole === 'lider_ministerio') && (
+          <div className="px-4 pb-2 space-y-2">
+            {(userRole === 'lider_base' || userRole === 'conselho' || userRole === 'lider_ministerio' || userRole === 'lider_time') && (
+              <button
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    navigator.clipboard.writeText(`${window.location.origin}/voluntario`);
+                    setCopiedVolLink(true);
+                    setTimeout(() => setCopiedVolLink(false), 2500);
+                  }
+                }}
+                className="flex w-full items-center justify-between rounded-xl bg-white/5 border border-white/10 px-3.5 py-2.5 text-xs font-semibold text-blue-200 hover:bg-white/10 hover:text-white transition-all group"
+                title="Copiar link do portal de voluntários (/voluntario) para enviar no grupo"
+              >
+                <div className="flex items-center gap-2">
+                  <Share2 className="h-4 w-4 text-blue-400 group-hover:scale-110 transition-transform" />
+                  <span>Link Voluntários</span>
+                </div>
+                <span className="text-[10px] font-bold text-blue-400">
+                  {copiedVolLink ? '✓ Copiado!' : 'Copiar'}
+                </span>
+              </button>
+            )}
+
+            {userRole !== 'lider_time' && (
+              <button
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    navigator.clipboard.writeText(`${window.location.origin}/igrupos`);
+                    setCopiedIGroupLink(true);
+                    setTimeout(() => setCopiedIGroupLink(false), 2500);
+                  }
+                }}
+                className="flex w-full items-center justify-between rounded-xl bg-white/5 border border-white/10 px-3.5 py-2.5 text-xs font-semibold text-blue-200 hover:bg-white/10 hover:text-white transition-all group"
+                title="Copiar link exclusivo para preencher dados dos iGrupos (/igrupos)"
+              >
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-blue-400 group-hover:scale-110 transition-transform" />
+                  <span>Link iGrupos</span>
+                </div>
+                <span className="text-[10px] font-bold text-blue-400">
+                  {copiedIGroupLink ? '✓ Copiado!' : 'Copiar'}
+                </span>
+              </button>
+            )}
           </div>
         )}
 
