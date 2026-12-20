@@ -24,6 +24,8 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: 'Hangout Dashboard | Gestão de Cultos & Vidas',
+  applicationName: 'Hangout',
+  appleWebApp: { capable: true, title: 'Hangout', statusBarStyle: 'default' },
   description: 'Sistema oficial de gestão de cultos, ministérios, voluntários e visitantes do Hangout',
 };
 
