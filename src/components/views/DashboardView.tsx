@@ -253,6 +253,39 @@ export const DashboardView: React.FC = () => {
     fetchHighlights();
   }, [fetchHighlights]);
 
+  // iGrupos: quantidade atual de grupos por cidade (mesmas cidades cadastradas na aba iGrupos)
+  const [igroupCities, setIgroupCities] = useState<{ city: string; count: number }[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await authFetch('/api/igroups', { cache: 'no-store' });
+        if (!res.ok) return; // perfis sem acesso aos iGrupos não veem a seção
+        const data = await res.json();
+        const groups: { city?: string }[] = Array.isArray(data.groups) ? data.groups : [];
+        const cities: string[] = Array.isArray(data.cities) ? data.cities : [];
+        const counts = new Map<string, number>();
+        const norm = (c: string) => c.trim().toLowerCase();
+        for (const c of cities) counts.set(norm(c), 0);
+        for (const g of groups) {
+          if (!g.city) continue;
+          counts.set(norm(g.city), (counts.get(norm(g.city)) || 0) + 1);
+        }
+        const labelFor = (key: string) =>
+          cities.find((c) => norm(c) === key) || groups.find((g) => g.city && norm(g.city) === key)?.city || key;
+        const list = Array.from(counts.entries())
+          .map(([key, count]) => ({ city: labelFor(key), count }))
+          .sort((a, b) => a.city.localeCompare(b.city, 'pt-BR'));
+        if (!cancelled) setIgroupCities(list);
+      } catch {
+        // seção opcional
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Eventos especiais do mês (Copa do Mundo, conferências etc.) — aparecem só como adendo no mês
   const eventHighlights = useMemo(() => highlights.filter((h) => !isRevivalHighlight(h)), [highlights]);
 
@@ -929,6 +962,31 @@ export const DashboardView: React.FC = () => {
             </div>
           )}
         </section>
+
+        {/* ============ iGRUPOS (grupos atuais por cidade) ============ */}
+        {igroupCities && igroupCities.length > 0 && (
+          <section className="border-t border-white/15 px-6 py-10 sm:px-12">
+            <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">iGrupos</h3>
+            <p className="text-xs text-white/85">Quantidade atual de grupos em cada cidade</p>
+
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <div className={`${cardCls} flex flex-col items-center justify-center px-3 py-6 text-center bg-white/10`}>
+                <p className="text-4xl font-bold tabular-nums sm:text-5xl">
+                  {igroupCities.reduce((acc, c) => acc + c.count, 0)}
+                </p>
+                <p className="mt-1.5 text-xs font-semibold">iGrupos no total</p>
+              </div>
+              {igroupCities.map((c) => (
+                <div key={c.city} className={`${cardCls} flex flex-col items-center justify-center px-3 py-6 text-center`}>
+                  <p className="text-4xl font-bold tabular-nums sm:text-5xl">{c.count}</p>
+                  <p className="mt-1.5 text-xs font-semibold">
+                    {c.count === 1 ? 'grupo' : 'grupos'} em {c.city}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
 
       {/* ========================================================================= */}
