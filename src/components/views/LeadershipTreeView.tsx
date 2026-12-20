@@ -1,5 +1,6 @@
 'use client';
 
+import { ShepherdStaffIcon } from '@/components/ui/ShepherdStaffIcon';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { OFFICIAL_MINISTRIES } from '@/lib/supabase/service';
@@ -12,7 +13,6 @@ import {
 } from '@/types/hangout';
 import {
   GitFork,
-  Crown,
   HeartHandshake,
   Building2,
   UserPlus,
@@ -747,7 +747,7 @@ export const LeadershipTreeView: React.FC = () => {
                       className="relative group flex items-center gap-3 rounded-2xl border-2 border-indigo-500 bg-gradient-to-br from-indigo-600 to-blue-700 px-5 py-3.5 text-white shadow-lg shadow-indigo-600/20"
                     >
                       <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 shrink-0">
-                        <Crown className="h-5 w-5 text-amber-300" />
+                        <ShepherdStaffIcon className="h-5 w-5 text-amber-300" />
                       </div>
                       <div>
                         <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-100 block">
