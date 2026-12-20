@@ -1,5 +1,6 @@
 'use client';
 
+import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, LabelList } from 'recharts';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useHangout } from '@/context/HangoutContext';
 import { useAuth } from '@/context/AuthContext';
@@ -28,6 +29,7 @@ import {
   Edit3,
   Mic,
   TrendingUp,
+  TrendingDown,
   X,
   Layers,
   Link2,
@@ -967,7 +969,8 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
 
     return sorted.map((s) => ({
       id: s.id,
-      dateLabel: new Date(s.service_date + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }),
+      dateLabel: new Date(s.service_date + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+      present: (s.members_attendance || 0) + (s.total_visitors || 0),
       members: s.members_attendance || 0,
       visitors: s.total_visitors || 0,
       decisions: s.decisions_jesus || 0,
@@ -985,6 +988,16 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
       )
     );
     return Math.max(max + 5, 20);
+  }, [chartData]);
+
+  // Tendência das pessoas presentes: último culto vs culto anterior
+  const presentTrend = useMemo(() => {
+    if (chartData.length < 2) return null;
+    const last = chartData[chartData.length - 1].present;
+    const prev = chartData[chartData.length - 2].present;
+    const diff = last - prev;
+    const pct = prev > 0 ? Math.round((diff / prev) * 100) : null;
+    return { diff, pct, up: diff >= 0 };
   }, [chartData]);
 
   return (
@@ -1432,80 +1445,86 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ isVolunteerPortal = 
                 <span>Evolução por Culto</span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Acompanhamento de visitantes, membros, decisões, batismos, reconciliações e voluntários ao longo do período selecionado
+                Pessoas presentes, pessoas servindo, membros, visitantes, decisões, reconciliações e batismos culto a culto
               </p>
             </div>
 
-            {/* Legenda do Gráfico */}
-            <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
-              <span className="flex items-center gap-1.5 text-blue-700 dark:text-blue-400">
-                <span className="h-2.5 w-2.5 rounded-full bg-blue-600"></span> Visitantes
+              {presentTrend && (
+              <span
+                className={`inline-flex items-center gap-1 self-start rounded-full px-3 py-1 text-xs font-black ${
+                  presentTrend.up
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                    : 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+                }`}
+                title="Pessoas presentes no último culto comparado ao culto anterior"
+              >
+                {presentTrend.up ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+                <span>
+                  {presentTrend.diff >= 0 ? '+' : ''}
+                  {presentTrend.diff} pessoas
+                  {presentTrend.pct !== null ? ` (${presentTrend.pct >= 0 ? '+' : ''}${presentTrend.pct}%)` : ''} no último culto
+                </span>
               </span>
-              <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500"></span> Membros
-              </span>
-              <span className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400">
-                <span className="h-2.5 w-2.5 rounded-full bg-rose-500"></span> Decisões
-              </span>
-              <span className="flex items-center gap-1.5 text-cyan-700 dark:text-cyan-400">
-                <span className="h-2.5 w-2.5 rounded-full bg-cyan-500"></span> Batismos
-              </span>
-              <span className="flex items-center gap-1.5 text-purple-700 dark:text-purple-400">
-                <span className="h-2.5 w-2.5 rounded-full bg-purple-500"></span> Reconciliações
-              </span>
-              <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-500"></span> Voluntários
-              </span>
-            </div>
+            )}
           </div>
 
-          {/* Gráfico de Barras / Colunas Dinâmicas */}
-          <div className="mt-6 flex items-end gap-2 sm:gap-4 overflow-x-auto pb-2 min-h-[180px]">
-            {chartData.map((d) => (
-              <div key={d.id} className="flex flex-col items-center flex-1 min-w-[92px]">
-                <div className="flex items-end gap-1 h-36 w-full justify-center">
-                  {/* Barra Visitantes */}
-                  <div
-                    title={`Visitantes: ${d.visitors}`}
-                    style={{ height: `${Math.max(8, (d.visitors / maxChartVal) * 100)}%` }}
-                    className="w-2 sm:w-3 rounded-t-md bg-blue-600 transition-all hover:opacity-80"
-                  />
-                  {/* Barra Membros */}
-                  <div
-                    title={`Membros: ${d.members}`}
-                    style={{ height: `${Math.max(8, (d.members / maxChartVal) * 100)}%` }}
-                    className="w-2 sm:w-3 rounded-t-md bg-emerald-500 transition-all hover:opacity-80"
-                  />
-                  {/* Barra Decisões */}
-                  <div
-                    title={`Decisões: ${d.decisions}`}
-                    style={{ height: `${Math.max(8, (d.decisions / maxChartVal) * 100)}%` }}
-                    className="w-2 sm:w-3 rounded-t-md bg-rose-500 transition-all hover:opacity-80"
-                  />
-                  {/* Barra Batismos */}
-                  <div
-                    title={`Batismos: ${d.baptisms}`}
-                    style={{ height: `${Math.max(8, (d.baptisms / maxChartVal) * 100)}%` }}
-                    className="w-2 sm:w-3 rounded-t-md bg-cyan-500 transition-all hover:opacity-80"
-                  />
-                  {/* Barra Reconciliações */}
-                  <div
-                    title={`Reconciliações: ${d.reconciliations}`}
-                    style={{ height: `${Math.max(8, (d.reconciliations / maxChartVal) * 100)}%` }}
-                    className="w-2 sm:w-3 rounded-t-md bg-purple-500 transition-all hover:opacity-80"
-                  />
-                  {/* Barra Voluntários */}
-                  <div
-                    title={`Voluntários: ${d.volunteers}`}
-                    style={{ height: `${Math.max(8, (d.volunteers / maxChartVal) * 100)}%` }}
-                    className="w-2 sm:w-3 rounded-t-md bg-amber-500 transition-all hover:opacity-80"
-                  />
-                </div>
-                <span className="mt-2 text-[10px] font-bold text-slate-600 dark:text-slate-400 truncate max-w-[85px] text-center">
-                  {d.dateLabel}
-                </span>
-              </div>
-            ))}
+          {/* Gráfico de montanha: evolução culto a culto */}
+          <div className="mt-4 h-80 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={chartData} margin={{ top: 24, right: 16, left: -8, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="evoPresent" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#2563EB" stopOpacity={0.45} />
+                    <stop offset="100%" stopColor="#2563EB" stopOpacity={0.03} />
+                  </linearGradient>
+                  <linearGradient id="evoVolunteers" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#F59E0B" stopOpacity={0.4} />
+                    <stop offset="100%" stopColor="#F59E0B" stopOpacity={0.03} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                <XAxis dataKey="dateLabel" tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <Tooltip
+                  contentStyle={{ borderRadius: 12, border: '1px solid #E2E8F0', fontSize: 12 }}
+                  labelFormatter={(label) => `Culto de ${label}`}
+                />
+                <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} iconType="circle" />
+                <Area
+                  type="monotone"
+                  dataKey="present"
+                  name="Pessoas presentes"
+                  stroke="#2563EB"
+                  strokeWidth={2.5}
+                  fill="url(#evoPresent)"
+                  dot={{ r: 3.5, fill: '#2563EB', strokeWidth: 0 }}
+                  activeDot={{ r: 6 }}
+                >
+                  {chartData.length <= 16 && (
+                    <LabelList dataKey="present" position="top" style={{ fontSize: 10, fontWeight: 800, fill: '#1D4ED8' }} />
+                  )}
+                </Area>
+                <Area
+                  type="monotone"
+                  dataKey="volunteers"
+                  name="Pessoas servindo"
+                  stroke="#F59E0B"
+                  strokeWidth={2.5}
+                  fill="url(#evoVolunteers)"
+                  dot={{ r: 3.5, fill: '#F59E0B', strokeWidth: 0 }}
+                  activeDot={{ r: 6 }}
+                >
+                  {chartData.length <= 16 && (
+                    <LabelList dataKey="volunteers" position="top" style={{ fontSize: 10, fontWeight: 800, fill: '#B45309' }} />
+                  )}
+                </Area>
+                <Line type="monotone" dataKey="members" name="Membros" stroke="#10B981" strokeWidth={2} dot={{ r: 2.5 }} />
+                <Line type="monotone" dataKey="visitors" name="Visitantes" stroke="#0EA5E9" strokeWidth={2} dot={{ r: 2.5 }} />
+                <Line type="monotone" dataKey="decisions" name="Aceitaram Jesus" stroke="#F43F5E" strokeWidth={2} dot={{ r: 2.5 }} />
+                <Line type="monotone" dataKey="reconciliations" name="Reconciliações" stroke="#A855F7" strokeWidth={2} dot={{ r: 2.5 }} />
+                <Line type="monotone" dataKey="baptisms" name="Batismos" stroke="#06B6D4" strokeWidth={2} strokeDasharray="4 3" dot={{ r: 2.5 }} />
+              </ComposedChart>
+            </ResponsiveContainer>
           </div>
         </div>
       )}
